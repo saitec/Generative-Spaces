@@ -1,8 +1,6 @@
-# Open Scenes
-
-> **This fork adds three street scenes and a roaming rover.** A fashion store, the ShopOS office and the Sloosh studio. See **[docs/STREET.md](docs/STREET.md)**.
+> **psst, this fork has a rover now.** three new streets: a fashion store, the shopos office and the sloosh studio. the little laundromat rover drives around all of them. [have a look →](docs/STREET.md)
 >
-> ![Rover at the Sloosh studio](docs/street/rover_sloosh.gif)
+> ![the rover at the sloosh studio](docs/street/rover_sloosh.gif)
 
 **One image. Alive forever.**
 
