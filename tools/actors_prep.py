@@ -16,6 +16,11 @@ zz = cv2.resize(np.where(ok, P[..., 2], 60.0), (1376, 768), interpolation=cv2.IN
 mm = np.clip(zz * 1000, 0, 65535).astype(np.uint32)
 img = np.zeros((768, 1376, 3), np.uint8); img[..., 2] = mm >> 8; img[..., 1] = mm & 255
 cv2.imwrite(str(sd / "bundle/depth_mm.png"), img)
+# byte-exact copy as base64 text (some hosts re-encode PNGs): 1032x576, 2 bytes per pixel (hi, lo) millimetres
+import base64
+DW, DH = 1032, 576
+zs = np.clip(cv2.resize(np.where(ok, P[..., 2], 60.0), (DW, DH), interpolation=cv2.INTER_NEAREST) * 1000, 0, 65535).astype(np.uint16)
+(sd / "bundle/depth_mm.b64.txt").write_text(base64.b64encode(np.stack([zs >> 8, zs & 255], -1).astype(np.uint8).tobytes()).decode())
 
 
 def fit(box):
@@ -61,7 +66,7 @@ lights = cfg.get("lights") or [
     {"p": air["lamp_far_m"], "c": [max(x, 0.05) * 4 for x in air["k_far"]], "channel": "far"},
 ]
 out = {
-    "depth_mm": "depth_mm.png", "fx": float(K[0, 0]), "fy": float(K[1, 1]),
+    "depth_mm": "depth_mm.png", "depth_b64": {"file": "depth_mm.b64.txt", "w": DW, "h": DH}, "fx": float(K[0, 0]), "fy": float(K[1, 1]),
     "sidewalk": {"n": sn.tolist(), "d": sdd}, "road": {"n": rn.tolist(), "d": rd},
     "walk_grid": [gw, gh, "".join("1" if v else "0" for v in g.ravel())],
     "walk_uv": cfg.get("walk_uv", [0.0, 0.0, 1.0, 1.0]),

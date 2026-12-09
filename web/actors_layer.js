@@ -348,7 +348,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
   ov.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1';
   canvas.insertAdjacentElement('afterend', ov);
   const gl = ov.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true });
-  if (!gl) { ov.remove(); return null; }
+  if (!gl) { ov.remove(); throw new Error('WebGL2 is not available for the rover layer'); }
 
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); } return { p, u }; };
@@ -361,7 +361,9 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
   const soft = (pr, what) => pr.catch((e) => { say(what + ' failed: ' + (e?.message || e)); return null; });
   const bmpUrl = async (u, data) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return createImageBitmap(await r.blob(), data ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } : {}); };
   const isMesh = (ab) => ab && ab.byteLength > 16 && String.fromCharCode(...new Uint8Array(ab, 0, 8)) === 'HMESH001';
+  const b64Url = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); const bin = atob((await r.text()).trim()); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
   async function loadMesh() {
+    try { const u = await b64Url(RD + 'rover_mesh.b64.txt'); if (isMesh(u.buffer)) return u.buffer; } catch {}
     try {                                   // PNG-packed copy (hosts that refuse raw binaries)
       const bmp = await bmpUrl(RD + 'rover_mesh.png', true);
       const c = new OffscreenCanvas(bmp.width, bmp.height); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0);
@@ -373,8 +375,8 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     const r = await fetch(RD + 'carrier_agv_guided.hmesh'); const ab = r.ok ? await r.arrayBuffer() : null;
     if (!isMesh(ab)) throw new Error('rover mesh not found'); return ab;
   }
-  const [depthBmp, hm, albBmp, nrmBmp, ormBmp, fxBmp] = await Promise.all([
-    fetchBmp(cfg.depth_mm, true),
+  const [depthRaw, hm, albBmp, nrmBmp, ormBmp, fxBmp] = await Promise.all([
+    cfg.depth_b64 ? b64Url(dir + cfg.depth_b64.file).catch(() => null) : null,
     soft(loadMesh(), 'rover mesh'),
     soft(bmpUrl(RD + 'rover_albedo.jpg'), 'rover albedo'),
     bmpUrl(RD + 'rover_normal.png', true).catch(() => null),
@@ -389,7 +391,18 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
   };
-  const depthTex = tex2d(depthBmp, true);
+  // metric depth for occlusion: byte-exact text copy first, PNG second, and if neither is usable draw without occlusion
+  let depthTex = null;
+  const nearest = () => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  if (depthRaw && depthRaw.length === cfg.depth_b64.w * cfg.depth_b64.h * 2) {
+    depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, cfg.depth_b64.w, cfg.depth_b64.h, 0, gl.RG, gl.UNSIGNED_BYTE, depthRaw); nearest();
+  } else {
+    const bmp = await fetchBmp(cfg.depth_mm, true).catch(() => null);
+    if (bmp) depthTex = tex2d(bmp, true);
+    else { say('no depth map, drawing without occlusion'); depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1, 1, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array([255, 255])); nearest(); }
+  }
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   const fxTex = fxBmp ? tex2d(fxBmp, false) : null;
   const cv = document.createElement('canvas'); const cx = cv.getContext('2d', { willReadFrequently: true });
   const arr = (bmp, fallback) => {

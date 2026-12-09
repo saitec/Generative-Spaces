@@ -18,6 +18,8 @@
     const url = typeof input === 'string' ? input : input?.url;
     const res = await raw(input, init);
     if (res.ok || !url || !BIN.test(url)) return res;
+    // 1) base64 text copy (byte-exact everywhere)  2) legacy PNG-packed copy
+    try { const rt = await raw(url.replace(/(\.(bin|hmesh|qrig|smesh|hcloud|hskin))(\?|$)/i, '$1.b64.txt$3'), init); if (rt.ok) { const bin = atob((await rt.text()).trim()); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Response(u.buffer, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } }); } } catch {}
     const alt = url.replace(/(\.(bin|hmesh|qrig|smesh|hcloud|hskin))(\?|$)/i, '$1.png$3');
     const r2 = await raw(alt, init);
     return r2.ok ? unpack(r2) : res;
