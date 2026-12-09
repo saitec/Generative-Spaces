@@ -30,7 +30,7 @@ def fit(box):
 sn, sdd = fit(cfg.get("sidewalk_fit_uv", [0.05, 0.73, 0.70, 0.80]))
 rn, rd = fit(cfg.get("road_fit_uv", [0.05, 0.92, 0.60, 0.99]))
 # walkable = on the sidewalk plane (within 4 cm), facing up, and nearer than 25 m
-dist = P @ sn - sdd
+dist = np.nan_to_num(P, nan=1e3, posinf=1e3, neginf=-1e3) @ sn - sdd
 walk = ok & (np.abs(dist) < 0.045) & (N[..., 1] > 0.8) & (P[..., 2] < 25)
 gw, gh = 138, 77
 g = cv2.resize(walk.astype(np.float32), (gw, gh), interpolation=cv2.INTER_AREA) > 0.6

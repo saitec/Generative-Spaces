@@ -26,9 +26,9 @@ ast_id = [i for i in range(1, n) if st[i, 0] == 1635][0]
 ast_mask = cv2.dilate((lab == ast_id).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
 x0, y0, aw, ah = st[ast_id, :4]
 ast = logo[max(0, y0 - 6):y0 + ah + 6, x0 - 6:x0 + aw + 6].copy(); cv2.imwrite(str(sd / 'bundle/logo_asterisk.png'), cv2.cvtColor((ast * 255).astype(np.uint8), cv2.COLOR_RGBA2BGRA))
-logo_live = logo.copy(); logo_live[ast_mask] = 0
+logo_live = logo.copy()   # asterisk stays baked; the live sprite only covers it while it spins
 PW, PH = 1400, 615; canv = np.zeros((PH, PW, 4), np.float32)
-lw = int(PW * 0.70); lh = int(lw * logo.shape[0] / logo.shape[1]); lx, ly = (PW - lw) // 2, (PH - lh) // 2
+lw = int(PW * 0.84); lh = int(lw * logo.shape[0] / logo.shape[1]); lx, ly = (PW - lw) // 2, (PH - lh) // 2
 canv[ly:ly + lh, lx:lx + lw] = cv2.resize(logo_live, (lw, lh), interpolation=cv2.INTER_AREA)
 face = np.float32([[1322, 314], [1666, 350], [1666, 482], [1322, 465]])
 Hm = cv2.getPerspectiveTransform(np.float32([[0, 0], [PW, 0], [PW, PH], [0, PH]]), face)
@@ -40,17 +40,17 @@ off = rd(files(sd)['all_off']); panel = np.median(off[fmask > 0.9], 0)
 rng = np.random.default_rng(3); grain = rng.normal(0, 0.0025, (H, W, 1)).astype(np.float32)
 for k, p in files(sd).items():
     im = rd(p); lit = k != 'all_off'
-    pan = panel * (1.15 if lit else 1.0) + grain + (glow * 0.035 if lit else 0)
+    pan = panel * 0.85 + grain * 0.5 + (glow * 0.02 if lit else 0)
     im = im * (1 - fmask[..., None]) + pan * fmask[..., None]
-    letter = col * (1.35 if lit else 0.30)
+    letter = col * (1.0 if lit else 0.22)
     im = im * (1 - a) + letter * a
-    if lit: im = im + cv2.GaussianBlur(a[..., 0], (0, 0), 3)[..., None] * 0.12 * (1 - fmask[..., None] * 0.5)
+    if lit: im = im + cv2.GaussianBlur(a[..., 0], (0, 0), 3)[..., None] * 0.05 * (1 - fmask[..., None] * 0.5)
     wr(p, im)
 ac = np.float32([[x0 + aw / 2 - x0 + 0, 0]])  # placeholder (centre computed below)
 c_logo = np.array([lx + (x0 + aw / 2) * lw / logo.shape[1], ly + (y0 + ah / 2) * lh / logo.shape[0], 1.0])
 cp = Hm @ c_logo; cp = cp[:2] / cp[2]
 sz = aw * lw / logo.shape[1] * (face[1, 0] - face[0, 0]) / PW
-fx05 = {"kind": "spin", "c": [cp[0] / W, cp[1] / H], "size_px": [float(sz) / W, float(sz) * (ah / aw) / H], "tex": "logo_asterisk.png", "skew": float((face[1, 1] - face[0, 1]) / (face[1, 0] - face[0, 0]))}
+fx05 = {"kind": "spin", "c": [cp[0] / W, cp[1] / H], "size_px": [float(sz) / W, float(sz) * (ah / aw) / H], "tex": "logo_asterisk.png", "bg": [float(v) for v in srgb(panel * 0.85)], "skew": float((face[1, 1] - face[0, 1]) / (face[1, 0] - face[0, 0]))}
 print('shopos asterisk', fx05)
 
 # ---------------- Sloosh ----------------
@@ -59,6 +59,11 @@ wm = cv2.cvtColor(cv2.imread(str(L / 'sloosh-wordmark.png'), cv2.IMREAD_UNCHANGE
 rgb = wm[..., :3] * 255; pup = (wm[..., 3] > 0.75) & (rgb.sum(-1) < 140)
 pup = cv2.dilate(pup.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
 wm_live = wm.copy(); wm_live[pup, :3] = 1.0          # eyeballs only; pupils go live
+# close the antialiased seam between the white eyeballs and their yellow ring (it showed the dark facade through)
+white = ((wm_live[..., 3] > 0.75) & (wm_live[..., :3].min(-1) > 0.88)).astype(np.uint8)
+seam = cv2.dilate(white, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (29, 29))).astype(bool) & (wm_live[..., 3] > 0.03)
+yel = np.median(wm[(wm[..., 3] > 0.95) & (wm[..., 2] < 0.4)][:, :3], 0)
+aa = wm_live[..., 3:4]; wm_live[..., :3] = np.where(seam[..., None], wm_live[..., :3] * aa + yel * (1 - aa), wm_live[..., :3]); wm_live[..., 3] = np.where(seam, 1.0, wm_live[..., 3])
 X0, Y0, WW = 1105, 192, 540; s = WW / wm.shape[1]; HH = int(wm.shape[0] * s)
 place = np.zeros((H, W, 4), np.float32); place[Y0:Y0 + HH, X0:X0 + WW] = cv2.resize(wm_live, (WW, HH), interpolation=cv2.INTER_AREA)
 a = place[..., 3:4]; col = lin(place[..., :3])
@@ -77,7 +82,7 @@ for k, p in files(sd).items():
     # channel-letter depth: a soft cast shadow down-right of the letters on the facade
     sh = cv2.GaussianBlur(np.roll(np.roll(a[..., 0], 9, 0), 7, 1), (0, 0), 5)[..., None]
     im = im * (1 - sh * (0.55 if not lit else 0.25))
-    letter = col * (1.45 if lit else 0.38)
+    letter = col * (1.0 if lit else 0.30)
     im = im * (1 - a) + letter * a
     if lit:
         gl_ = cv2.GaussianBlur(a[..., 0], (0, 0), 18)[..., None] * np.array([1.0, 0.72, 0.08], np.float32) * 0.22
@@ -86,6 +91,6 @@ for k, p in files(sd).items():
 eyes = []
 for pc, ec, sem in [((1369.8, 464.7), (1220.8, 465.5), (245, 404)), ((1957.2, 466.2), (1815.4, 464.2), (242, 404))]:
     eyes.append({"c": [(X0 + ec[0] * s) / W, (Y0 + ec[1] * s) / H], "r": [sem[0] * s / W, sem[1] * s / H], "pupil": 92 * s / W})
-fx06 = {"kind": "googly", "eyes": eyes, "lid": [0.98, 0.78, 0.13]}
+fx06 = {"kind": "googly", "eyes": eyes, "lid": [float(v) for v in srgb(lin(yel))]}
 print('sloosh eyes', fx06)
 json.dump({"05s-shopos-office": fx05, "06l-sloosh-office": fx06}, open('/home/claude/logos/logo_fx.json', 'w'), indent=1)

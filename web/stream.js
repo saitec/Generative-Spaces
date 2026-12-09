@@ -329,10 +329,10 @@ if (!eagerActors && !serverMode) {
 // Street actor layer (rover + clay critters) for scenes that ship bundle.actors_layer (04F, 05S, 06L)
 let actorsApi = null;
 if (bundle.actors_layer) {
-  import('./actors_layer.js?v=20261209f')
+  import('./actors_layer.js?v=20261209g')
     .then((m) => m.mountActors({ canvas, bundle, dir: DIR, getLights: () => { try { return { wall: shown.s?.wall ?? 1, far: shown.s?.far ?? 1 }; } catch { return { wall: 1, far: 1 }; } } }))
     .then((a) => { actorsApi = a; window.sceneActors = a; })
-    .catch((e) => console.error('actors layer failed', e));
+    .catch((e) => { console.error('actors layer failed', e); const el = document.createElement('div'); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;font:10px ui-monospace,monospace;color:#fff;background:rgba(160,30,30,.8);padding:3px 6px'; el.textContent = 'actors: ' + (e?.message || e); canvas.parentElement?.appendChild(el); });
 }
 const hasGuidedCarrier = SCENE === '02a-night-laundry' && !!bundle.events?.alley_courier;
 const carrierSim = hasGuidedCarrier ? createLaundryCarrierSim({ bundle, puddleMaskBitmap: puddleMask }) : null;
@@ -2312,7 +2312,7 @@ function formatLocalCam(ms) {
 let aeEvCur = 0.0; // live smoothed auto-exposure offset in EV (0.3 s attack / 2.0 s recovery)
 function frame() {
   if (streamDestroyed) return;
-  const dpr = Math.min(devicePixelRatio || 1, touchPan?.isActive?.() ? 1.5 : 2);
+  const dpr = Math.min(devicePixelRatio || 1, (touchPan?.isActive?.() || bundle.actors_layer) ? 1.5 : 2);
   let w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
   if (touchPan?.isActive?.() && w > 1920) {
     h = Math.max(2, Math.round(h * (1920 / w)) & ~1);

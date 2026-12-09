@@ -166,7 +166,7 @@ void main() {
     o = vec4(toSrgb(uCol * a * uExp) * 0.9, 0.0);
   } else if (uKind == 2) {
     float tread = step(0.45, fract(vQ.x * 3.5)) * 0.4 + 0.6;
-    float a = ssr(1.0, 0.6, abs(vQ.y)) * ssr(1.0, 0.7, abs(vQ.x)) * tread * uK;
+    float a = ssr(0.14, 0.07, abs(abs(vQ.y) - 0.846)) * ssr(1.0, 0.7, abs(vQ.x)) * tread * uK;
     o = vec4(0.0, 0.0, 0.0, a * 0.32);
   } else {
     float ring = ssr(0.12, 0.0, abs(r - uK)) * (1.0 - uK) * step(r, 1.0);
@@ -212,6 +212,8 @@ void main() {
     float a = ssr(0.03, -0.01, pd);
     float glint = ssr(0.1, 0.0, length((p - uPup - vec2(-0.32, -0.2) * uPupR) * vec2(1.0, 1.65)) - uPupR * 0.2) * 0.85;
     o = vec4(vec3(glint) * a * uAlpha, a * uAlpha);
+  } else if (uKind == 5) {
+    float a = ssr(1.0, 0.92, length(p)); o = vec4(uCol * a * uAlpha, a * uAlpha);
   } else {
     vec4 t = texture(uTex, p * 0.5 + 0.5);
     o = vec4(uCol * t.rgb * t.a * uAlpha, t.a * uAlpha);
@@ -353,13 +355,29 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
 
   const fetchBmp = async (f, data) => createImageBitmap(await (await fetch(dir + f)).blob(), data ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } : {});
   const fx = cfg.logo_fx || null;
-  const RD = cfg.rover_dir || '../../_shared/rover/';   // one shared copy of the 02A carrier for every street scene
+  const RD = cfg.rover_dir || 'scenes/shared/rover/';   // one shared copy of the 02A carrier, relative to the page
+  const say = (msg) => { console.warn('[actors]', msg); let el = document.getElementById('actors-note'); if (!el) { el = document.createElement('div'); el.id = 'actors-note'; el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;font:10px ui-monospace,Menlo,monospace;color:#fff;background:rgba(160,30,30,.8);padding:3px 6px;border-radius:2px;pointer-events:none'; canvas.parentElement.appendChild(el); } el.textContent = 'actors: ' + msg; };
+  const soft = (pr, what) => pr.catch((e) => { say(what + ' failed: ' + (e?.message || e)); return null; });
+  const bmpUrl = async (u, data) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return createImageBitmap(await r.blob(), data ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } : {}); };
+  const isMesh = (ab) => ab && ab.byteLength > 16 && String.fromCharCode(...new Uint8Array(ab, 0, 8)) === 'HMESH001';
+  async function loadMesh() {
+    try {                                   // PNG-packed copy (hosts that refuse raw binaries)
+      const bmp = await bmpUrl(RD + 'rover_mesh.png', true);
+      const c = new OffscreenCanvas(bmp.width, bmp.height); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0);
+      const px = x.getImageData(0, 0, bmp.width, bmp.height).data; const rgb = new Uint8Array((px.length / 4) * 3);
+      for (let i = 0, j = 0; i < px.length; i += 4, j += 3) { rgb[j] = px[i]; rgb[j + 1] = px[i + 1]; rgb[j + 2] = px[i + 2]; }
+      const n = (rgb[0] | (rgb[1] << 8) | (rgb[2] << 16) | (rgb[3] << 24)) >>> 0; const ab = rgb.slice(4, 4 + n).buffer;
+      if (isMesh(ab)) return ab;
+    } catch {}
+    const r = await fetch(RD + 'carrier_agv_guided.hmesh'); const ab = r.ok ? await r.arrayBuffer() : null;
+    if (!isMesh(ab)) throw new Error('rover mesh not found'); return ab;
+  }
   const [depthBmp, hm, albBmp, nrmBmp, ormBmp, fxBmp] = await Promise.all([
     fetchBmp(cfg.depth_mm, true),
-    fetch(dir + RD + 'carrier_agv_guided.hmesh').then((r) => r.arrayBuffer()),
-    fetchBmp(RD + 'rover_albedo.jpg'),
-    fetchBmp(RD + 'rover_normal.png', true).catch(() => null),
-    fetchBmp(RD + 'rover_orm.png', true).catch(() => null),
+    soft(loadMesh(), 'rover mesh'),
+    soft(bmpUrl(RD + 'rover_albedo.jpg'), 'rover albedo'),
+    bmpUrl(RD + 'rover_normal.png', true).catch(() => null),
+    bmpUrl(RD + 'rover_orm.png', true).catch(() => null),
     fx?.tex ? fetchBmp(fx.tex, true).catch(() => null) : null,
   ]);
 
@@ -387,7 +405,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
     return t;
   };
-  const albTex = arr(albBmp), nrmTex = arr(nrmBmp, 'rgb(128,128,255)'), ormTex = arr(ormBmp, 'rgb(255,128,0)');
+  const albTex = arr(albBmp, 'rgb(120,120,120)'), nrmTex = arr(nrmBmp, 'rgb(128,128,255)'), ormTex = arr(ormBmp, 'rgb(255,128,0)');
 
   const meshVao = (vb, ib) => {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -396,9 +414,8 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     const e = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ib, gl.STATIC_DRAW);
     gl.bindVertexArray(null); return vao;
   };
-  const dv = new DataView(hm); const nv = dv.getUint32(8, true), nt = dv.getUint32(12, true);
-  const roverVao = meshVao(new Float32Array(hm, 16, nv * 12), new Uint32Array(hm.slice(16 + nv * 48, 16 + nv * 48 + nt * 12)));
-  const roverN = nt * 3;
+  let roverVao = null, roverN = 0;
+  if (hm) { const dv = new DataView(hm); const nv = dv.getUint32(8, true), nt = dv.getUint32(12, true); roverVao = meshVao(new Float32Array(hm, 16, nv * 12), new Uint32Array(hm.slice(16 + nv * 48, 16 + nv * 48 + nt * 12))); roverN = nt * 3; }
   const cm = buildCritter(); const critVao = meshVao(cm.vb, cm.ib);
   const am = buildAntenna(); const antVao = meshVao(am.vb, am.ib);
   const quadVao = gl.createVertexArray(); gl.bindVertexArray(quadVao);
@@ -459,7 +476,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     rv.pos = add(rv.pos, mul(rv.head, rv.v * dt));
     rv.spin += (rv.v * dt) / R_TIRE;
     rv.trackD += rv.v * dt;
-    if (rv.trackD > 0.09) { rv.trackD = 0; tracks.push({ p: rv.pos, head: rv.head, t0: performance.now() / 1000 }); if (tracks.length > 220) tracks.shift(); }
+    if (rv.trackD > 0.09) { rv.trackD = 0; tracks.push({ M: frame(rv.pos, rv.head), t0: performance.now() / 1000 }); if (tracks.length > 90) tracks.shift(); }
     const lat = rv.v * rv.yawRate;
     for (let k = 0; k < 2; k++) { const f = (k === 0 ? rv.acc : lat) * -0.9; rv.antV[k] += (f - rv.ant[k] * 38 - rv.antV[k] * 3.2) * dt; rv.ant[k] += rv.antV[k] * dt; }
     rv.alpha += ((rv.mode === 'away' && len(sub(awayPt, rv.pos)) < 0.4 ? 0 : 1) - rv.alpha) * Math.min(1, dt * 2);
@@ -563,7 +580,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
   }
 
   const lightsFor = (lv) => cfg.lights.slice(0, 6).map((l) => ({ p: l.p, c: mul(l.c, l.channel === 'far' ? (lv.far ?? 1) : l.channel === 'wall' ? (lv.wall ?? 1) : 1) }));
-  const logo = { spin: 0, spinV: 0.25, dizzy: 0, blink: 0, blinkT: 3 };
+  const logo = { spin: 0, spinV: 0, dizzy: 0, blink: 0, blinkT: 3 };
 
   // ---------- input ----------
   const toPlateUv = (ev) => {
@@ -583,15 +600,15 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
   });
 
   // ---------- render ----------
-  let raf = 0, last = performance.now(), dead = false;
+  let raf = 0, last = performance.now(), dead = false, lastTf = null;
   function draw() {
     if (dead) return;
     raf = requestAnimationFrame(draw);
     const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
     const w = Math.max(1, Math.round(ov.clientWidth * dpr)), h = Math.max(1, Math.round(ov.clientHeight * dpr));
     if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
-    ov.style.transform = canvas.style.transform || '';
+    const tf = canvas.style.transform || ''; if (tf !== lastTf) { ov.style.transform = tf; lastTf = tf; }
     stepRover(dt); crits.forEach((c, i) => stepCrit(c, dt, t, i));
     const ar = w / h, fit = ar > iar ? [1, ar / iar] : [iar / ar, 1];
     const lv = getLights?.() || {}; const L = lightsFor(lv);
@@ -611,8 +628,8 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     gl.useProgram(G.p); common(G.u); gl.bindVertexArray(quadVao); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const ground = (M, rect, kind, k, col, alpha) => { gl.uniformMatrix4fv(G.u.uM, false, M); gl.uniform4fv(G.u.uRect, rect); gl.uniform1i(G.u.uKind, kind); gl.uniform1f(G.u.uK, k); gl.uniform3fv(G.u.uCol, col || [0, 0, 0]); gl.uniform1f(G.u.uAlpha, alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
-    while (tracks.length && t - tracks[0].t0 > 24) tracks.shift();
-    for (const tr of tracks) { const k = 1 - (t - tr.t0) / 24; const M = frame(tr.p, tr.head); for (const y of [0.33, -0.33]) ground(M, [-0.06, y - 0.05, 0.06, y + 0.05], 2, k * k, null, 1); }
+    while (tracks.length && t - tracks[0].t0 > 16) tracks.shift();
+    for (const tr of tracks) { const k = 1 - (t - tr.t0) / 16; ground(tr.M, [-0.06, -0.39, 0.06, 0.39], 2, k * k, null, 1); }
     for (let i = ripples.length - 1; i >= 0; i--) { const a = (t - ripples[i].t0) / 1.1; if (a > 1) { ripples.splice(i, 1); continue; } ground(frame(ripples[i].p, [0, 0, 1]), [-0.28, -0.28, 0.28, 0.28], 3, a, null, 1); }
     const RW = frame(rv.pos, rv.head);
     ground(RW, [-0.72, -0.5, 0.72, 0.5], 0, 0.66, null, rv.alpha);
@@ -625,7 +642,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     gl.uniform1f(P.u.uBrake, clamp(-rv.acc * 1.5, 0, 1) + (rv.v < 0.02 ? 0.3 : 0)); gl.uniform1f(P.u.uTurn, clamp(rv.yawRate * 1.5, -1, 1)); gl.uniform1f(P.u.uBeacon, rv.v > 0.05 || rv.pause > 0 ? 1 : 0.3);
     gl.uniform3fv(P.u.uPaint, PAINTS[rv.paint].c); gl.uniform3fv(P.u.uBead, cfg.bead || [1.0, 0.45, 0.25]);
     gl.uniform1i(P.u.uMode, 0); gl.uniform1f(P.u.uAlpha, rv.alpha);
-    if (rv.alpha > 0.01) {
+    if (rv.alpha > 0.01 && roverVao) {
       gl.uniformMatrix4fv(P.u.uParts, false, roverParts(t)); gl.bindVertexArray(roverVao); gl.drawElements(gl.TRIANGLES, roverN, gl.UNSIGNED_INT, 0);
       gl.uniform1i(P.u.uMode, 2); gl.uniformMatrix4fv(P.u.uParts, false, antennaParts(t)); gl.bindVertexArray(antVao); gl.drawElements(gl.TRIANGLES, am.n, gl.UNSIGNED_INT, 0);
     }
@@ -639,7 +656,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
       logo.dizzy = Math.max(0, logo.dizzy - dt);
       const tgt = rv.alpha > 0.5 ? uvOf(add(rv.pos, mul(up, 0.4))) : [0.5, 0.8];
       const lid = Math.min(1, logo.blink * 1.6);
-      const lidCol = mul([1.0, 0.8, 0.12], 0.35 + 0.75 * signI);
+      const lidCol = mul(fx.lid || [1.0, 0.8, 0.12], 0.3 + 0.7 * Math.min(1, signI));
       fx.eyes.forEach((ey, k) => {
         let d = [(tgt[0] - ey.c[0]) * iar, (tgt[1] - ey.c[1])]; const dl = Math.hypot(...d) || 1; d = [d[0] / dl, d[1] / dl];
         if (logo.dizzy > 0) { const a = t * 14 + k * Math.PI; d = [Math.cos(a), Math.sin(a)]; }
@@ -648,9 +665,14 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
         sprite([ey.c[0], ey.c[1], ey.r[0], ey.r[1]], 0, 3, lidCol, 1, () => { gl.uniform2fv(SP.u.uPup, [d[0] * reach, d[1] * (1 - pr * 0.606 * 1.25)]); gl.uniform1f(SP.u.uPupR, pr); gl.uniform1f(SP.u.uLid, lid); });
       });
     } else if (fx?.kind === 'spin' && fxTex) {
-      logo.spinV += (0.25 - logo.spinV) * Math.min(1, dt * 0.9); if (honk > 0.9) logo.spinV = Math.max(logo.spinV, 10);
-      logo.spin += logo.spinV * dt;
-      sprite([fx.c[0], fx.c[1], fx.size_px[0] * 0.62, fx.size_px[1] * 0.62], logo.spin, 4, mul([1, 1, 1], 0.32 + 1.05 * signI), 1);
+      if (honk > 0.9) logo.spinV = Math.max(logo.spinV, 10);
+      if (logo.spinV > 0.3) {
+        logo.spinV *= Math.exp(-dt * 0.9); logo.spin += logo.spinV * dt;
+        if (logo.spinV < 1.2) { const step = Math.PI / 3; const tgt = Math.round(logo.spin / step) * step; logo.spin += (tgt - logo.spin) * Math.min(1, dt * 6); if (Math.abs(tgt - logo.spin) < 0.01) logo.spinV = 0; }
+        const hw = fx.size_px[0] * 0.5, hh = fx.size_px[1] * 0.5, lit = 0.22 + 0.78 * Math.min(1, signI);
+        sprite([fx.c[0], fx.c[1], hw * 1.12, hh * 1.12], 0, 5, fx.bg || [0.1, 0.1, 0.1], 1);
+        sprite([fx.c[0], fx.c[1], hw, hh], logo.spin, 4, [lit, lit, lit], 1);
+      }
     }
     for (let i = emotes.length - 1; i >= 0; i--) {
       const e = emotes[i]; const a = (t - e.t0) / e.life; if (a > 1) { emotes.splice(i, 1); continue; }
