@@ -70,7 +70,7 @@ out = {
     "away_uv": cfg.get("away_uv", patrol[-1]), "window_spot_uv": cfg.get("window_spot_uv"), "window_face_uv": cfg.get("window_face_uv"),
     "lights": lights, "sky": cfg.get("sky", [float(x) * 1.4 for x in air["ambient"]]), "ground_bounce": cfg.get("ground_bounce", [float(x) * 0.5 for x in air["ambient"]]),
     "exposure": cfg.get("exposure", 1.0), "critters": cfg.get("critters", 2), "paint": cfg.get("paint", 0),
-    "ui": cfg.get("ui", {}), "logo_fx": cfg.get("logo_fx"), "bead": cfg.get("bead", [1.0, 0.45, 0.25]),
+    "ui": cfg.get("ui", {}), "antenna": cfg.get("antenna", True), "logo_fx": cfg.get("logo_fx"), "bead": cfg.get("bead", [1.0, 0.45, 0.25]),
 }
 b["actors_layer"] = out; (sd / "bundle/bundle.json").write_text(json.dumps(b, indent=1))
 print(json.dumps({k: v for k, v in out.items() if k != "walk_grid"}, indent=1)[:2500])

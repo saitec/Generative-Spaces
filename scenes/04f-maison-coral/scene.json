@@ -350,8 +350,8 @@
    0.019
   ],
   "exposure": 1.0,
-  "critters": 3,
-  "paint": 2,
+  "critters": 0,
+  "paint": 0,
   "ui": {
    "rover_uv": [
     0.07,
@@ -360,20 +360,13 @@
    "rover_style_uv": [
     0.66,
     0.83
-   ],
-   "critter_uv": [
-    0.775,
-    0.6
-   ],
-   "critter_mode_uv": [
-    0.92,
-    0.56
    ]
   },
   "bead": [
    1.0,
    0.42,
    0.32
-  ]
+  ],
+  "antenna": false
  }
 }

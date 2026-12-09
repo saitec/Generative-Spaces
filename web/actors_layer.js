@@ -9,6 +9,7 @@
 
 const R_TIRE = 0.165;
 const PAINTS = [
+  { name: 'ORIGINAL', c: [-1, -1, -1] },   // the 02A carrier's own paint, untouched
   { name: 'GRAPHITE', c: [0.05, 0.055, 0.06] },
   { name: 'PAPER', c: [0.7, 0.69, 0.66] },
   { name: 'CORAL', c: [0.8, 0.27, 0.21] },
@@ -102,7 +103,7 @@ void main() {
       float l = dot(alb, vec3(0.3, 0.59, 0.11));
       float grime = ssr(0.2, 0.05, vL.z) * (0.5 + 0.5 * vnoise(vL * 40.0));
       float chip = step(0.86, vnoise(vL * 90.0)) * step(0.3, vMat.z);
-      alb = mix(uPaint * (0.6 + 1.4 * l), vec3(0.42, 0.45, 0.49), chip) * (1.0 - grime * 0.35);
+      alb = mix(uPaint.x < 0.0 ? alb : uPaint * (0.6 + 1.4 * l), vec3(0.42, 0.45, 0.49), chip) * (1.0 - grime * 0.35);
       rough = clamp(0.34 + grime * 0.3 - ssr(0.55, 0.7, vL.z) * 0.08, 0.2, 0.7); metal = chip * 0.9; cc = 1.0 - grime;
     }
     if (mid == 10) em = vec3(4.2, 3.85, 3.25) * uHead * (1.0 + 1.6 * uHonk);
@@ -644,7 +645,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     gl.uniform1i(P.u.uMode, 0); gl.uniform1f(P.u.uAlpha, rv.alpha);
     if (rv.alpha > 0.01 && roverVao) {
       gl.uniformMatrix4fv(P.u.uParts, false, roverParts(t)); gl.bindVertexArray(roverVao); gl.drawElements(gl.TRIANGLES, roverN, gl.UNSIGNED_INT, 0);
-      gl.uniform1i(P.u.uMode, 2); gl.uniformMatrix4fv(P.u.uParts, false, antennaParts(t)); gl.bindVertexArray(antVao); gl.drawElements(gl.TRIANGLES, am.n, gl.UNSIGNED_INT, 0);
+      if (cfg.antenna !== false) { gl.uniform1i(P.u.uMode, 2); gl.uniformMatrix4fv(P.u.uParts, false, antennaParts(t)); gl.bindVertexArray(antVao); gl.drawElements(gl.TRIANGLES, am.n, gl.UNSIGNED_INT, 0); }
     }
     gl.uniform1i(P.u.uMode, 1); gl.bindVertexArray(critVao);
     for (const c of crits) { gl.uniform3fv(P.u.uClay, CLAYS[c.clay].c); gl.uniform1f(P.u.uAlpha, c.alpha); gl.uniformMatrix4fv(P.u.uParts, false, critParts(c, t)); gl.drawElements(gl.TRIANGLES, cm.n, gl.UNSIGNED_INT, 0); }
