@@ -45,8 +45,7 @@ uniform vec3 uLP[6]; uniform vec3 uLC[6]; uniform int uNL; uniform vec3 uSky; un
 float sceneZ(vec3 w) {
   vec2 uv = vec2(0.5 + uCam.x * w.x / max(w.z, 0.1), 0.5 - uCam.y * w.y / max(w.z, 0.1));
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1e4;
-  vec4 d = texture(uDepth, uv);
-  return (floor(d.r * 255.0 + 0.5) * 256.0 + floor(d.g * 255.0 + 0.5)) / 1000.0;
+  return texture(uDepth, uv).r;
 }
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -85,7 +84,7 @@ uniform float uBrake; uniform float uTurn; uniform float uBeacon; uniform vec3 u
 ${COMMON}
 out vec4 o;
 void main() {
-  if (vW.z > sceneZ(vW) + 0.2) discard;
+  float occ = ssr(0.3, 0.1, vW.z - sceneZ(vW)); if (occ < 0.004) discard;
   vec3 Ng = normalize(vN); vec3 V = normalize(-vW); if (dot(Ng, V) < 0.0) Ng = -Ng;
   vec3 N = Ng;
   int mid = int(vMat.x * 16.0 + 0.5); float ao = clamp(vMat.y, 0.3, 1.0);
@@ -103,9 +102,10 @@ void main() {
       float l = dot(alb, vec3(0.3, 0.59, 0.11));
       float grime = ssr(0.2, 0.05, vL.z) * (0.5 + 0.5 * vnoise(vL * 40.0));
       float chip = 0.0;
-      alb = mix(uPaint.x < 0.0 ? alb : uPaint * (0.6 + 1.4 * l), vec3(0.42, 0.45, 0.49), chip) * (1.0 - grime * 0.35);
+      alb = mix(uPaint.x < 0.0 ? alb * 2.6 : uPaint * (0.6 + 1.4 * l), vec3(0.42, 0.45, 0.49), chip) * (1.0 - grime * 0.35);
       rough = clamp(0.34 + grime * 0.3 - ssr(0.55, 0.7, vL.z) * 0.08, 0.2, 0.7); metal = chip * 0.9; cc = 1.0 - grime;
     }
+    if (mid == 3 || mid == 7) alb *= 1.6;
     if (mid == 10) em = vec3(4.2, 3.85, 3.25) * uHead * (1.0 + 1.6 * uHonk);
     if (mid == 11) em = vec3(2.4, 0.1, 0.07) * (0.35 + 0.5 * uHead + 1.6 * uBrake);
     if (mid == 8) {
@@ -130,11 +130,12 @@ void main() {
     else { alb = vec3(0.02); rough = 0.25; metal = 0.6; }
   }
   vec3 c = lightAll(vW, N, V, alb, rough, metal, cc) * ao;
+  if (uMode == 0) { float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0); c += rim * (uSky * 0.55 + uGnd * 0.4) * ao * (0.35 + 0.65 * cc); }
   if (uMode == 1 && mid != 22) c += alb * mix(uGnd, uSky, 0.5) * 0.35 * (1.0 - max(dot(Ng, V), 0.0));
   c = c * uExp + em;
   vec3 s = toSrgb(c / (1.0 + c * 0.08));
   s += (h12(gl_FragCoord.xy + fract(uTime) * 517.0) - 0.5) * 0.022;
-  o = vec4(s * uAlpha, uAlpha);
+  o = vec4(s * uAlpha, uAlpha) * occ;
 }`;
 
 const GVS = `#version 300 es
@@ -156,7 +157,7 @@ uniform int uKind; uniform vec3 uCol; uniform float uK;
 ${COMMON}
 out vec4 o;
 void main() {
-  if (vW.z > sceneZ(vW) + 0.45) discard;
+  float occ = ssr(0.6, 0.35, vW.z - sceneZ(vW)); if (occ < 0.004) discard;
   float r = length(vQ);
   if (uKind == 0) {
     float a = (ssr(1.0, 0.5, r) * 0.8 + ssr(0.6, 0.1, r) * 0.2) * uK * uAlpha;
@@ -173,6 +174,7 @@ void main() {
     float ring = ssr(0.12, 0.0, abs(r - uK)) * (1.0 - uK) * step(r, 1.0);
     o = vec4(toSrgb(vec3(0.5, 0.55, 0.65) * ring * 0.18 * uExp), 0.0);
   }
+  o *= occ;
 }`;
 
 const SVS = `#version 300 es
@@ -391,17 +393,15 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
   };
-  // metric depth for occlusion: byte-exact text copy first, PNG second, and if neither is usable draw without occlusion
-  let depthTex = null;
-  const nearest = () => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
+  // metric depth (metres) as a linear-filtered float texture, so occlusion edges come out soft, not stair-stepped
+  const depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex);
+  const dOk0 = depthRaw && cfg.depth_b64 && depthRaw.length === cfg.depth_b64.w * cfg.depth_b64.h * 2;
+  let depthM = new Float32Array([1e4]), dTW = 1, dTH = 1;
+  if (dOk0) { dTW = cfg.depth_b64.w; dTH = cfg.depth_b64.h; depthM = new Float32Array(dTW * dTH); for (let i = 0; i < depthM.length; i++) depthM[i] = (depthRaw[2 * i] * 256 + depthRaw[2 * i + 1]) / 1000; }
+  else say('no depth map, drawing without occlusion');
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  if (depthRaw && depthRaw.length === cfg.depth_b64.w * cfg.depth_b64.h * 2) {
-    depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, cfg.depth_b64.w, cfg.depth_b64.h, 0, gl.RG, gl.UNSIGNED_BYTE, depthRaw); nearest();
-  } else {
-    const bmp = await fetchBmp(cfg.depth_mm, true).catch(() => null);
-    if (bmp) depthTex = tex2d(bmp, true);
-    else { say('no depth map, drawing without occlusion'); depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1, 1, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array([255, 255])); nearest(); }
-  }
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, dTW, dTH, 0, gl.RED, gl.FLOAT, depthM);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   const fxTex = fxBmp ? tex2d(fxBmp, false) : null;
   const cv = document.createElement('canvas'); const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -450,7 +450,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
   const dW = cfg.depth_b64?.w, dH = cfg.depth_b64?.h, dOk = depthRaw && depthRaw.length === dW * dH * 2;
   const groundK = (p) => {                 // scale along the view ray so p lands on the photographed ground
     if (!dOk) return 1; const [u, v] = uvOf(p); const x = Math.floor(u * dW), y = Math.floor(v * dH);
-    if (x < 0 || y < 0 || x >= dW || y >= dH) return 1; const i = (y * dW + x) * 2; const z = (depthRaw[i] * 256 + depthRaw[i + 1]) / 1000;
+    if (x < 0 || y < 0 || x >= dW || y >= dH) return 1; const z = depthM[y * dW + x];
     const k = z / p[2]; return Math.abs(k - 1) < 0.06 ? k : 1;
   };
   let gk = 1;
@@ -601,7 +601,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     return out;
   }
 
-  const lightsFor = (lv) => cfg.lights.slice(0, 6).map((l) => ({ p: l.p, c: mul(l.c, (cfg.amb ? 0.6 : 1) * l.channel === 'far' ? (lv.far ?? 1) : l.channel === 'wall' ? (lv.wall ?? 1) : 1) }));
+  const lightsFor = (lv) => cfg.lights.slice(0, 6).map((l) => ({ p: l.p, c: mul(l.c, (cfg.lit_cal ? 1 : cfg.amb ? 0.6 : 1) * l.channel === 'far' ? (lv.far ?? 1) : l.channel === 'wall' ? (lv.wall ?? 1) : 1) }));
   const logo = { spin: 0, spinV: 0, dizzy: 0, blink: 0, blinkT: 3 };
 
   // ---------- input ----------
@@ -618,7 +618,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     if (fx?.kind === 'spin' && Math.hypot((uv[0] - fx.c[0]) * iar, uv[1] - fx.c[1]) < fx.size_px[1] * 1.2) { logo.spinV = 14; blip('spin'); return; }
     for (const c of crits) { const [u, v] = uvOf(add(c.pos, mul(up, 0.15 * c.scale))); if (Math.hypot((u - uv[0]) * iar, v - uv[1]) < 0.035) { c.jump = 0.6; blip('chirp'); emote(add(c.pos, mul(up, 0.45 * c.scale)), 1, 1.2); return; } }
     const p = toG(uv);
-    if (p && inZone(p)) { api.rover.goto(uv); blip('go'); ripple(p); }
+    if (p && uv[1] > 0.55) { api.rover.goto(uv); blip('go'); }
   });
 
   // ---------- render ----------
@@ -634,7 +634,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     stepRover(dt); crits.forEach((c, i) => stepCrit(c, dt, t, i));
     const ar = w / h, fit = ar > iar ? [1, ar / iar] : [iar / ar, 1];
     const lv = getLights?.() || {}; const L = lightsFor(lv);
-    const exp = cfg.exposure ?? 1;
+    const exp = (cfg.exposure ?? 1) * (bundle.stream?.camera?.iso ?? 1);
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, depthTex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, albTex);
@@ -642,7 +642,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, ormTex);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, fxTex);
     const A = cfg.amb, kw = clamp(lv.wall ?? 1, 0, 1.5), kf = clamp(lv.far ?? 1, 0, 1.5);
-    const sky = A ? [0, 1, 2].map((i) => A.base[i] + A.wall[i] * kw + A.far[i] * kf) : cfg.sky, gnd = A ? sky.map((v) => v * 0.32) : cfg.ground_bounce;
+    const sky = A ? [0, 1, 2].map((i) => (cfg.lit_cal ? A.base[i] * 0.55 + A.wall[i] * 0.35 * kw + A.far[i] * 0.5 * kf : A.base[i] + A.wall[i] * kw + A.far[i] * kf)) : cfg.sky, gnd = A ? sky.map((v) => v * 0.32) : cfg.ground_bounce;
     const lp = new Float32Array(18), lc = new Float32Array(18); L.forEach((l, i) => { lp.set(l.p, i * 3); lc.set(l.c, i * 3); });
     const common = (U) => {
       gl.uniform1i(U.uDepth, 0); gl.uniform2fv(U.uCam, cam); gl.uniform2fv(U.uFit, fit); gl.uniform1f(U.uTime, t);
@@ -659,7 +659,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     ground(RW, [-1.0, -0.78, 1.0, 0.78], 0, 0.78, null, rv.alpha);
     for (const c of crits) { const air = c.jump > 0 ? Math.sin((1 - c.jump / 0.6) * Math.PI) : 0; ground(frame(c.pos, c.head), [-0.19 * c.scale, -0.15 * c.scale, 0.19 * c.scale, 0.15 * c.scale], 0, 0.6 * (1 - air * 0.6), null, c.alpha); }
     const honk = Math.max(0, 1 - (t - rv.honkT) * 2.5);
-    if (rv.lights > 0) ground(RW, [0.5, -1.3, 4.2, 1.3], 1, 0.42 * rv.lights * (1 + 1.2 * honk), [1.0, 0.92, 0.8], rv.alpha);
+    if (rv.lights > 0) ground(RW, [0.5, -1.4, 4.6, 1.4], 1, 0.24 * rv.lights * (1 + 1.2 * honk), [1.0, 0.92, 0.8], rv.alpha);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE);
     gl.useProgram(P.p); common(P.u); gl.uniform1i(P.u.uAlb, 1); gl.uniform1i(P.u.uNrm, 2); gl.uniform1i(P.u.uOrm, 3);
     gl.uniform1f(P.u.uHead, rv.lights); gl.uniform1f(P.u.uBlink, Math.sin(t * 5) > 0.3 ? 1 : 0.15); gl.uniform1f(P.u.uHonk, honk);
@@ -714,7 +714,9 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
       patrol: () => { rv.mode = 'patrol'; rv.s = null; },
       park: () => { rv.mode = 'park'; rv.target = parkPt; },
       away: () => { rv.mode = 'away'; },
-      goto: (uv) => { const p = toG(uv); if (p) { rv.mode = 'goto'; rv.target = p; rv.idle = 0; } },
+      teleport: (uv) => { const p = toG(uv); if (p) { rv.pos = p; rv.mode = 'park'; rv.target = p; } },
+      goto: (uv0) => { let uv = uv0; if (!walkAt(uv[0], uv[1])) { let bd = 1e9; for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (gs.charCodeAt(y * gw + x) === 49) { const d = ((x + 0.5) / gw - uv0[0]) ** 2 + (((y + 0.5) / gh - uv0[1]) * 0.6) ** 2; if (d < bd) { bd = d; uv = [(x + 0.5) / gw, (y + 0.5) / gh]; } } if (bd > 0.01) return; }
+        const p = toG(uv); if (p) { rv.mode = 'goto'; rv.target = p; rv.idle = 0; } },
       honk: () => { rv.honkT = performance.now() / 1000; blip('honk'); crits.forEach((c, i) => { if (len(sub(c.pos, rv.pos)) < 3.5) { setTimeout(() => { c.jump = 0.6; }, 80 + i * 60); emote(add(c.pos, mul(up, 0.45 * c.scale)), 0, 1.0); } }); logo.dizzy = Math.max(logo.dizzy, 0.8); },
       toggleLights: () => { rv.lights = rv.lights > 0 ? 0 : 1; },
       setSpeed: (k) => { rv.vmax = k; },

@@ -40,6 +40,8 @@ walk = ok & (np.abs(dist) < 0.045) & (N[..., 1] > 0.8) & (P[..., 2] < 25)
 gw, gh = 138, 77
 g = cv2.resize(walk.astype(np.float32), (gw, gh), interpolation=cv2.INTER_AREA) > 0.6
 g = cv2.morphologyEx(g.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)).astype(bool)
+gd = cv2.erode(g.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 5))).astype(bool)
+g_walk = g; g = gd if gd.sum() > 60 else g
 cv2.imwrite(str(sd / "proxy/walk_mask.png"), cv2.resize(g.astype(np.uint8) * 255, (1376, 768), interpolation=cv2.INTER_NEAREST))
 
 # automatic patrol loop: per column, the walkable band; out along 45 % depth, back along 80 %
@@ -70,7 +72,24 @@ amb = {"base": (np.median(_lin(_rd("base.jpg"))[_m], 0) / 0.28).tolist(),
 print("ambient", {k: [round(x, 3) for x in v] for k, v in amb.items()})
 def lp(name, default):
     return cfg.get(name, default)
-lights = cfg.get("lights") or [
+def _cal(lights):
+    """Give each configured light a measured strength: the sidewalk radiance its channel produces, turned back into
+    a point-light intensity at the light's own position (radiance / albedo * distance^2 / cosine)."""
+    up_ = sn / np.linalg.norm(sn); out = []
+    for ch in ("wall", "far", "sky"):
+        ls = [l for l in lights if l.get("channel") == ch]
+        if not ls: continue
+        if ch == "sky":
+            ys, xs = np.where(walk); k = len(ys) // 2; order = np.argsort(xs); y0, x0 = ys[order[k]], xs[order[k]]; E = np.array(amb["base"]) * 0.9
+        else:
+            L = (_rd("light_%s.jpg" % ch) ** _g); lum = cv2.GaussianBlur(L.sum(-1) * walk, (0, 0), 9); y0, x0 = np.unravel_index(lum.argmax(), lum.shape)
+            E = L[max(0, y0 - 8):y0 + 9, max(0, x0 - 8):x0 + 9].reshape(-1, 3).mean(0) / 0.28
+        Pg = P[y0, x0]
+        for l in ls:
+            d = np.array(l["p"]) - Pg; r2 = float(d @ d); cos = max(float(up_ @ d) / np.sqrt(r2), 0.3)
+            out.append({"p": l["p"], "channel": ch, "c": [float(v) for v in np.maximum(E, 1e-4) * (r2 + 0.35) / cos / len(ls)]})
+    return out
+lights = _cal(cfg["lights"]) if cfg.get("lights") else [
     {"p": air["lamp_wall_m"], "c": [x * 0.9 for x in air["k_wall"]], "channel": "wall"},
     {"p": air["lamp_far_m"], "c": [max(x, 0.05) * 4 for x in air["k_far"]], "channel": "far"},
 ]
@@ -78,6 +97,7 @@ out = {
     "depth_mm": "depth_mm.png", "depth_b64": {"file": "depth_mm.b64.txt", "w": DW, "h": DH}, "fx": float(K[0, 0]), "fy": float(K[1, 1]),
     "sidewalk": {"n": sn.tolist(), "d": sdd}, "road": {"n": rn.tolist(), "d": rd},
     "walk_grid": [gw, gh, "".join("1" if v else "0" for v in g.ravel())],
+    "lit_cal": True,
     "walk_uv": cfg.get("walk_uv", [0.0, 0.0, 1.0, 1.0]),
     "patrol_uv": [[round(a, 4), round(c, 4)] for a, c in patrol],
     "stops_uv": cfg.get("stops_uv", []), "park_uv": cfg.get("park_uv", patrol[len(patrol) // 4]),
