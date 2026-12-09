@@ -1,5 +1,9 @@
 # Open Scenes
 
+> **This fork adds three street scenes and a roaming rover.** A fashion store, the ShopOS office and the Sloosh studio. See **[docs/STREET.md](docs/STREET.md)**.
+>
+> ![Rover at the Sloosh studio](docs/street/rover_sloosh.gif)
+
 **One image. Alive forever.**
 
 Open Scenes turns a single image into an interactive 60 fps WebGPU world that runs directly in your browser.
