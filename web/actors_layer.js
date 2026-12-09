@@ -85,7 +85,7 @@ uniform float uBrake; uniform float uTurn; uniform float uBeacon; uniform vec3 u
 ${COMMON}
 out vec4 o;
 void main() {
-  if (vW.z > sceneZ(vW) + 0.09) discard;
+  if (vW.z > sceneZ(vW) + 0.2) discard;
   vec3 Ng = normalize(vN); vec3 V = normalize(-vW); if (dot(Ng, V) < 0.0) Ng = -Ng;
   vec3 N = Ng;
   int mid = int(vMat.x * 16.0 + 0.5); float ao = clamp(vMat.y, 0.3, 1.0);
@@ -102,7 +102,7 @@ void main() {
     if (mid == 0) {
       float l = dot(alb, vec3(0.3, 0.59, 0.11));
       float grime = ssr(0.2, 0.05, vL.z) * (0.5 + 0.5 * vnoise(vL * 40.0));
-      float chip = step(0.86, vnoise(vL * 90.0)) * step(0.3, vMat.z);
+      float chip = 0.0;
       alb = mix(uPaint.x < 0.0 ? alb : uPaint * (0.6 + 1.4 * l), vec3(0.42, 0.45, 0.49), chip) * (1.0 - grime * 0.35);
       rough = clamp(0.34 + grime * 0.3 - ssr(0.55, 0.7, vL.z) * 0.08, 0.2, 0.7); metal = chip * 0.9; cc = 1.0 - grime;
     }
@@ -156,10 +156,10 @@ uniform int uKind; uniform vec3 uCol; uniform float uK;
 ${COMMON}
 out vec4 o;
 void main() {
-  if (vW.z > sceneZ(vW) + 0.12) discard;
+  if (vW.z > sceneZ(vW) + 0.45) discard;
   float r = length(vQ);
   if (uKind == 0) {
-    float a = (ssr(1.0, 0.2, r) * 0.6 + ssr(0.55, 0.0, r) * 0.4) * uK * uAlpha;
+    float a = (ssr(1.0, 0.5, r) * 0.8 + ssr(0.6, 0.1, r) * 0.2) * uK * uAlpha;
     o = vec4(0.0, 0.0, 0.0, a);
   } else if (uKind == 1) {
     float along = vQ.x * 0.5 + 0.5; float side = abs(vQ.y) / (0.22 + along * 0.78);
@@ -447,6 +447,13 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
   const inZone = (p) => { const [u, v] = uvOf(p); return walkAt(u, v); };
   const roamable = (p) => { const [u, v] = uvOf(p); return walkAt(u, v) && u > zone[0] && u < zone[2] && v > zone[1] && v < zone[3]; };
   const randZone = () => { for (let i = 0; i < 80; i++) { const p = toG([zone[0] + Math.random() * (zone[2] - zone[0]), zone[1] + Math.random() * (zone[3] - zone[1])]); if (p && p[2] > 3 && roamable(p)) return p; } return parkPt; };
+  const dW = cfg.depth_b64?.w, dH = cfg.depth_b64?.h, dOk = depthRaw && depthRaw.length === dW * dH * 2;
+  const groundK = (p) => {                 // scale along the view ray so p lands on the photographed ground
+    if (!dOk) return 1; const [u, v] = uvOf(p); const x = Math.floor(u * dW), y = Math.floor(v * dH);
+    if (x < 0 || y < 0 || x >= dW || y >= dH) return 1; const i = (y * dW + x) * 2; const z = (depthRaw[i] * 256 + depthRaw[i + 1]) / 1000;
+    const k = z / p[2]; return Math.abs(k - 1) < 0.06 ? k : 1;
+  };
+  let gk = 1;
   const frame = (p, f) => { const fw = norm(sub(f, mul(up, dot(f, up)))); const lf = cross(up, fw); return mat(fw, lf, up, p); };
   const emotes = [], ripples = [], tracks = [];
   const emote = (p, kind, life = 1.4) => { if (emotes.length < 24) emotes.push({ p, kind, t0: performance.now() / 1000, life }); };
@@ -490,13 +497,14 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     rv.pos = add(rv.pos, mul(rv.head, rv.v * dt));
     rv.spin += (rv.v * dt) / R_TIRE;
     rv.trackD += rv.v * dt;
-    if (rv.trackD > 0.09) { rv.trackD = 0; tracks.push({ M: frame(rv.pos, rv.head), t0: performance.now() / 1000 }); if (tracks.length > 90) tracks.shift(); }
+    if (rv.trackD > 0.09) { rv.trackD = 0; tracks.push({ M: frame(mul(rv.pos, gk), rv.head), t0: performance.now() / 1000 }); if (tracks.length > 90) tracks.shift(); }
     const lat = rv.v * rv.yawRate;
     for (let k = 0; k < 2; k++) { const f = (k === 0 ? rv.acc : lat) * -0.9; rv.antV[k] += (f - rv.ant[k] * 38 - rv.antV[k] * 3.2) * dt; rv.ant[k] += rv.antV[k] * dt; }
+    gk += (groundK(rv.pos) - gk) * Math.min(1, dt * 5);
     rv.alpha += ((rv.mode === 'away' && len(sub(awayPt, rv.pos)) < 0.4 ? 0 : 1) - rv.alpha) * Math.min(1, dt * 2);
   }
   function roverBody(t) {
-    const W = frame(rv.pos, rv.head);
+    const W = frame(mul(rv.pos, gk), rv.head);
     const pitch = clamp(-rv.acc * 0.02, -0.035, 0.035), roll = clamp(rv.v * rv.yawRate * 0.03, -0.03, 0.03);
     const bob = Math.sin(t * 23) * 0.0016 * Math.min(1, rv.v * 2) + (rv.v < 0.02 ? Math.sin(t * 1.4) * 0.0008 : 0);
     return { W, body: mm(W, mm(T(0, 0, bob), mm(Ry(pitch), Rx(roll)))) };
@@ -593,7 +601,7 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     return out;
   }
 
-  const lightsFor = (lv) => cfg.lights.slice(0, 6).map((l) => ({ p: l.p, c: mul(l.c, l.channel === 'far' ? (lv.far ?? 1) : l.channel === 'wall' ? (lv.wall ?? 1) : 1) }));
+  const lightsFor = (lv) => cfg.lights.slice(0, 6).map((l) => ({ p: l.p, c: mul(l.c, (cfg.amb ? 0.6 : 1) * l.channel === 'far' ? (lv.far ?? 1) : l.channel === 'wall' ? (lv.wall ?? 1) : 1) }));
   const logo = { spin: 0, spinV: 0, dizzy: 0, blink: 0, blinkT: 3 };
 
   // ---------- input ----------
@@ -633,11 +641,13 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, nrmTex);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, ormTex);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, fxTex);
+    const A = cfg.amb, kw = clamp(lv.wall ?? 1, 0, 1.5), kf = clamp(lv.far ?? 1, 0, 1.5);
+    const sky = A ? [0, 1, 2].map((i) => A.base[i] + A.wall[i] * kw + A.far[i] * kf) : cfg.sky, gnd = A ? sky.map((v) => v * 0.32) : cfg.ground_bounce;
     const lp = new Float32Array(18), lc = new Float32Array(18); L.forEach((l, i) => { lp.set(l.p, i * 3); lc.set(l.c, i * 3); });
     const common = (U) => {
       gl.uniform1i(U.uDepth, 0); gl.uniform2fv(U.uCam, cam); gl.uniform2fv(U.uFit, fit); gl.uniform1f(U.uTime, t);
       gl.uniform1i(U.uNL, L.length); gl.uniform3fv(U.uLP, lp); gl.uniform3fv(U.uLC, lc);
-      gl.uniform3fv(U.uSky, cfg.sky); gl.uniform3fv(U.uGnd, cfg.ground_bounce); gl.uniform1f(U.uExp, exp);
+      gl.uniform3fv(U.uSky, sky); gl.uniform3fv(U.uGnd, gnd); gl.uniform1f(U.uExp, exp);
     };
     gl.useProgram(G.p); common(G.u); gl.bindVertexArray(quadVao); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -645,8 +655,8 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     while (tracks.length && t - tracks[0].t0 > 16) tracks.shift();
     for (const tr of tracks) { const k = 1 - (t - tr.t0) / 16; ground(tr.M, [-0.06, -0.39, 0.06, 0.39], 2, k * k, null, 1); }
     for (let i = ripples.length - 1; i >= 0; i--) { const a = (t - ripples[i].t0) / 1.1; if (a > 1) { ripples.splice(i, 1); continue; } ground(frame(ripples[i].p, [0, 0, 1]), [-0.28, -0.28, 0.28, 0.28], 3, a, null, 1); }
-    const RW = frame(rv.pos, rv.head);
-    ground(RW, [-0.72, -0.5, 0.72, 0.5], 0, 0.66, null, rv.alpha);
+    const RW = frame(mul(rv.pos, gk), rv.head);
+    ground(RW, [-1.0, -0.78, 1.0, 0.78], 0, 0.78, null, rv.alpha);
     for (const c of crits) { const air = c.jump > 0 ? Math.sin((1 - c.jump / 0.6) * Math.PI) : 0; ground(frame(c.pos, c.head), [-0.19 * c.scale, -0.15 * c.scale, 0.19 * c.scale, 0.15 * c.scale], 0, 0.6 * (1 - air * 0.6), null, c.alpha); }
     const honk = Math.max(0, 1 - (t - rv.honkT) * 2.5);
     if (rv.lights > 0) ground(RW, [0.5, -1.3, 4.2, 1.3], 1, 0.42 * rv.lights * (1 + 1.2 * honk), [1.0, 0.92, 0.8], rv.alpha);

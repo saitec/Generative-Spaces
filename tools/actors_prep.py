@@ -59,6 +59,15 @@ back = [[(x + 0.5) / gw, (y0 + (y1 - y0) * 0.82 + 0.5) / gh] for x, y0, y1 in pi
 patrol = cfg.get("patrol_uv") or (fwd + back[1:-1])
 
 b = json.loads((sd / "bundle/bundle.json").read_text()); air = b["air"]
+# Measured light on the sidewalk, per channel, so actors are lit like the pavement they stand on:
+#   irradiance-as-sky colour = sidewalk radiance / sidewalk albedo (0.28), for base (lights off), wall and far layers.
+_lin = lambda x: np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
+_rd = lambda f: cv2.resize(cv2.imread(str(sd / "bundle" / f)), (W, H), interpolation=cv2.INTER_AREA).astype(np.float32)[..., ::-1] / 255
+_g = b.get("light_gamma", 2.0); _m = walk
+amb = {"base": (np.median(_lin(_rd("base.jpg"))[_m], 0) / 0.28).tolist(),
+       "wall": (np.mean((_rd("light_wall.jpg") ** _g)[_m], 0) / 0.28).tolist(),
+       "far": (np.mean((_rd("light_far.jpg") ** _g)[_m], 0) / 0.28).tolist()}
+print("ambient", {k: [round(x, 3) for x in v] for k, v in amb.items()})
 def lp(name, default):
     return cfg.get(name, default)
 lights = cfg.get("lights") or [
@@ -75,7 +84,7 @@ out = {
     "away_uv": cfg.get("away_uv", patrol[-1]), "window_spot_uv": cfg.get("window_spot_uv"), "window_face_uv": cfg.get("window_face_uv"),
     "lights": lights, "sky": cfg.get("sky", [float(x) * 1.4 for x in air["ambient"]]), "ground_bounce": cfg.get("ground_bounce", [float(x) * 0.5 for x in air["ambient"]]),
     "exposure": cfg.get("exposure", 1.0), "critters": cfg.get("critters", 2), "paint": cfg.get("paint", 0),
-    "ui": cfg.get("ui", {}), "antenna": cfg.get("antenna", True), "logo_fx": cfg.get("logo_fx"), "bead": cfg.get("bead", [1.0, 0.45, 0.25]),
+    "ui": cfg.get("ui", {}), "amb": amb, "antenna": cfg.get("antenna", True), "logo_fx": cfg.get("logo_fx"), "bead": cfg.get("bead", [1.0, 0.45, 0.25]),
 }
 b["actors_layer"] = out; (sd / "bundle/bundle.json").write_text(json.dumps(b, indent=1))
 print(json.dumps({k: v for k, v in out.items() if k != "walk_grid"}, indent=1)[:2500])

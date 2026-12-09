@@ -329,7 +329,7 @@ if (!eagerActors && !serverMode) {
 // Street actor layer (rover + clay critters) for scenes that ship bundle.actors_layer (04F, 05S, 06L)
 let actorsApi = null;
 if (bundle.actors_layer) {
-  import('./actors_layer.js?v=20261209i')
+  import('./actors_layer.js?v=20261209k')
     .then((m) => m.mountActors({ canvas, bundle, dir: DIR, getLights: () => { try { return { wall: shown.s?.wall ?? 1, far: shown.s?.far ?? 1 }; } catch { return { wall: 1, far: 1 }; } } }))
     .then((a) => { actorsApi = a; window.sceneActors = a; })
     .catch((e) => { console.error('actors layer failed', e); const el = document.createElement('div'); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;font:10px ui-monospace,monospace;color:#fff;background:rgba(160,30,30,.8);padding:3px 6px'; el.textContent = 'actors: ' + (e?.message || e); canvas.parentElement?.appendChild(el); });
