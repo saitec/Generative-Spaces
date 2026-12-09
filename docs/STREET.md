@@ -1,6 +1,6 @@
-# a little rover, three new streets
+# generative spaces: a little rover, three new streets
 
-so this started as a fork of Ege's open scenes. one photo in, a live street out. i wanted to see how far it goes.
+so this started from ege ozin's open scenes. one photo in, a live street out. i wanted to see how far it goes.
 
 turns out pretty far. i made three new streets and dropped the laundromat rover from 02A into all of them. it drives around, hides behind plant pots, and picks up the light of whatever street it's on.
 
@@ -109,4 +109,4 @@ and i only ever tested frame rate on a cpu. it'll run way smoother on a real gpu
 
 ## thanks
 
-open scenes is by [ege ozin](https://github.com/egeozin/open-scenes), MIT licensed. the rover and its materials come from his 02A scene. the photos were made on sloosh. depth is moge-2.
+generative spaces is built on [open scenes](https://github.com/egeozin/open-scenes) by ege ozin, MIT licensed. the rover and its materials come from his 02A scene. the photos were made on sloosh. depth is moge-2.

@@ -1,6 +1,66 @@
-> **psst, this fork has a rover now.** three new streets: a fashion store, the shopos office and the sloosh studio. the little laundromat rover drives around all of them. [have a look →](docs/STREET.md)
->
-> ![the rover at the sloosh studio](docs/street/rover_sloosh.gif)
+# generative spaces
+
+**one photo in. a street you can poke at out.**
+
+this is my playground on top of [open scenes](https://github.com/egeozin/open-scenes) by ege ozin. same engine, same idea. you take a single photo, read its depth, split its lights apart, and it comes alive in the browser.
+
+i added three new streets and a little delivery rover that drives around all of them.
+
+### [try it live →](https://saitec.github.io/generative-spaces/) &nbsp;·&nbsp; [how it works →](docs/STREET.md)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="https://saitec.github.io/generative-spaces/?scene=04f-maison-coral"><img src="docs/street/rover_coral.gif" alt="04F maison coral"></a><br>
+      <strong>04F · maison coral</strong><br>
+      <sub>a tiny boutique on a wet corner</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://saitec.github.io/generative-spaces/?scene=05s-shopos-office"><img src="docs/street/rover_shopos.gif" alt="05S shopos"></a><br>
+      <strong>05S · shopos</strong><br>
+      <sub>our office, late at night</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://saitec.github.io/generative-spaces/?scene=06l-sloosh-office"><img src="docs/street/rover_sloosh.gif" alt="06L sloosh"></a><br>
+      <strong>06L · sloosh</strong><br>
+      <sub>the studio. the sign has eyes, and they watch you</sub>
+    </td>
+  </tr>
+</table>
+
+## what you can do
+
+tap the sidewalk and the rover drives there. it knows where the walls are.
+
+hover the white dots to dim a sign or close the shop for the night. the rover picks up the change, because it's lit by the same lights.
+
+honk, repaint it, kill the headlamps, speed it up. on the sloosh street the eyes in the sign follow the rover around. tap them and they go dizzy. on the shopos street, tap the asterisk and it spins.
+
+the original laundromat (02A) is in the live demo too. the dusk corner and the highland cottage are too heavy for pages, so they run locally.
+
+## the trick, in one picture
+
+![light layers](docs/street/lights_sloosh.gif)
+
+you ask an image model for the same photo with the lights off. then you subtract. whatever's left is the light itself, so you can dim it, flicker it, or kill it.
+
+the full write-up, with the pipeline and the rover's tricks, lives in [docs/STREET.md](docs/STREET.md).
+
+## run it yourself
+
+```bash
+git clone https://github.com/saitec/generative-spaces
+cd generative-spaces
+npm run fetch-assets:quick   # the original scenes, from upstream
+npm run serve                # http://127.0.0.1:8731/
+```
+
+no npm install needed. node 20 and a webgpu browser (chrome, edge, safari 18+).
+
+---
+
+<details>
+<summary><b>the original open scenes readme</b> (engine docs, scenes, build harness)</summary>
 
 **One image. Alive forever.**
 
@@ -208,3 +268,6 @@ See **[deploy/README.md](deploy/README.md)** for the 3-command deployment guide.
 ## License
 
 Source code, WebGPU shaders, harness, and documentation are under the **MIT License** (see [LICENSE](LICENSE)). Pre-built scene bundles hosted on Cloudflare R2 are provided for running and studying Open Scenes; any third-party texture derivatives remain subject to their original licenses.
+
+
+</details>
