@@ -326,6 +326,14 @@ if (!eagerActors && !serverMode) {
 }
 
 // 02A Guided Autonomous Carrier Vehicle (init BEFORE puddleMask.close() so per-wheel puddle contact samples the exact mask!)
+// Street actor layer (rover + clay critters) for scenes that ship bundle.actors_layer (04F, 05S, 06L)
+let actorsApi = null;
+if (bundle.actors_layer) {
+  import('./actors_layer.js?v=20261209f')
+    .then((m) => m.mountActors({ canvas, bundle, dir: DIR, getLights: () => { try { return { wall: shown.s?.wall ?? 1, far: shown.s?.far ?? 1 }; } catch { return { wall: 1, far: 1 }; } } }))
+    .then((a) => { actorsApi = a; window.sceneActors = a; })
+    .catch((e) => console.error('actors layer failed', e));
+}
 const hasGuidedCarrier = SCENE === '02a-night-laundry' && !!bundle.events?.alley_courier;
 const carrierSim = hasGuidedCarrier ? createLaundryCarrierSim({ bundle, puddleMaskBitmap: puddleMask }) : null;
 if (hasGuidedCarrier && renderer.mountCarrierHmesh) {
@@ -1620,46 +1628,60 @@ if (guidedSim) {
         return items;
       },
     },
-  ] : SCENE === '04f-maison-coral' ? [
-    {
-      id: 'coral_sign',
-      kind: 'dial',
-      label: 'CORAL SIGN',
-      u: 0.537, v: 0.152,
-      arcUV: [0.600, 0.110],
-      roi: [0.435, 0.094, 0.638, 0.212],
-      min: 0, max: 1.2, defaultVal: 1.0,
-      isAuto: () => view.far === null,
-      getVal: () => view.far ?? shown.s?.far ?? 1.0,
-      setVal: (v) => { view.far = v; forceNextRender = true; },
-      setAuto: () => { view.far = null; forceNextRender = true; },
-    },
-    {
-      id: 'window_spots',
-      kind: 'dial',
-      label: 'WINDOW',
-      u: 0.285, v: 0.430,
-      arcUV: [0.330, 0.480],
-      roi: [0.167, 0.240, 0.403, 0.630],
-      min: 0, max: 1.2, defaultVal: 1.0,
-      isAuto: () => view.wall === null,
-      getVal: () => view.wall ?? shown.s?.wall ?? 1.0,
-      setVal: (v) => { view.wall = v; forceNextRender = true; },
-      setAuto: () => { view.wall = null; forceNextRender = true; },
-    },
-    {
-      id: 'store_power',
-      kind: 'radial',
-      u: 0.546, v: 0.480,
-      arcUV: [0.560, 0.500],
-      roi: [0.476, 0.300, 0.616, 0.700],
-      getItems: () => [
-        { label: 'OPEN',      active: view.wall === null && view.far === null, onClick: () => { view.wall = null; view.far = null; forceNextRender = true; } },
-        { label: 'CLOSING',   active: view.wall === 0 && view.far !== 0,       onClick: () => { view.wall = 0; view.far = null; forceNextRender = true; } },
-        { label: 'LIGHTS OFF', active: view.wall === 0 && view.far === 0,      onClick: () => { view.wall = 0; view.far = 0; forceNextRender = true; } },
-      ],
-    },
   ] : [];
+
+  const sui = bundle.stream?.ui;
+  if (sui && !sceneHotspots.length) {
+    const dial = (id, d, key) => d && sceneHotspots.push({
+      id, kind: 'dial', label: d.label, u: d.uv[0], v: d.uv[1], arcUV: [d.uv[0] + 0.05, d.uv[1] - 0.04], roi: d.roi,
+      min: 0, max: 1.2, defaultVal: 1.0,
+      isAuto: () => view[key] === null, getVal: () => view[key] ?? shown.s?.[key] ?? 1.0,
+      setVal: (v) => { view[key] = v; forceNextRender = true; }, setAuto: () => { view[key] = null; forceNextRender = true; },
+    });
+    dial('scene_sign', sui.sign, 'far');
+    dial('scene_interior', sui.interior, 'wall');
+    if (sui.power) {
+      const [a, b, c] = sui.power.labels;
+      sceneHotspots.push({ id: 'scene_power', kind: 'radial', u: sui.power.uv[0], v: sui.power.uv[1], arcUV: [sui.power.uv[0] + 0.014, sui.power.uv[1] + 0.02], roi: sui.power.roi,
+        getItems: () => [
+          { label: a, active: view.wall === null && view.far === null, onClick: () => { view.wall = null; view.far = null; forceNextRender = true; } },
+          { label: b, active: view.wall === 0 && view.far !== 0, onClick: () => { view.wall = 0; view.far = null; forceNextRender = true; } },
+          { label: c, active: view.wall === 0 && view.far === 0, onClick: () => { view.wall = 0; view.far = 0; forceNextRender = true; } },
+        ] });
+    }
+  }
+
+  if (bundle.actors_layer) {
+    const ui = bundle.actors_layer.ui || {};
+    const box = ([u, v]) => [u - 0.03, v - 0.05, u + 0.03, v + 0.05];
+    const radial = (id, uv, getItems) => uv && sceneHotspots.push({ id, kind: 'radial', u: uv[0], v: uv[1], arcUV: [uv[0] + 0.012, uv[1] + 0.02], roi: box(uv), getItems });
+    const R = () => actorsApi?.rover, C = () => actorsApi?.critters;
+    const it = (label, active, fn) => ({ label, active, onClick: () => { fn(); forceNextRender = true; } });
+    radial('rover_drive', ui.rover_uv, () => { const st = R()?.state?.() || {}; return [
+      it('PATROL', st.mode === 'patrol', () => R()?.patrol()),
+      it('PARK', st.mode === 'park', () => R()?.park()),
+      it('DRIVE OFF', st.mode === 'away', () => R()?.away()),
+      it('HONK', false, () => R()?.honk()),
+    ]; });
+    radial('rover_style', ui.rover_style_uv, () => { const st = R()?.state?.() || {}; return [
+      it(`PAINT ${st.paint || ''}`.trim(), false, () => R()?.cyclePaint()),
+      it(st.lights ? 'LAMPS ON' : 'LAMPS OFF', !!st.lights, () => R()?.toggleLights()),
+      it(st.vmax > 1 ? 'SPEED FAST' : st.vmax < 0.5 ? 'SPEED CRAWL' : 'SPEED CRUISE', false, () => R()?.setSpeed(st.vmax > 1 ? 0.35 : st.vmax < 0.5 ? 0.75 : 1.3)),
+      it(st.cargo ? 'CRATE ON' : 'CRATE OFF', !!st.cargo, () => R()?.toggleCargo()),
+    ]; });
+    radial('critters_count', ui.critter_uv, () => { const st = C()?.state?.() || {}; return [
+      it(`+ CRITTER (${st.n ?? 0})`, false, () => C()?.add()),
+      it('− CRITTER', false, () => C()?.remove()),
+      it(st.colour || 'COLOUR', false, () => C()?.cycleColour()),
+      it('JUMP!', false, () => C()?.jumpAll()),
+    ]; });
+    radial('critters_mode', ui.critter_mode_uv, () => { const m = C()?.state?.().mode; return [
+      it('WANDER', m === 'wander', () => C()?.setMode('wander')),
+      it('WINDOW SHOP', m === 'window', () => C()?.setMode('window')),
+      it('DANCE', m === 'dance', () => C()?.setMode('dance')),
+      it('FOLLOW ROVER', m === 'follow', () => C()?.setMode('follow')),
+    ]; });
+  }
 
   if (sceneHotspots.length) {
     const tourAction = SCENE === '01c-dusk-corner'

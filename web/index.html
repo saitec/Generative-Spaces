@@ -230,7 +230,7 @@ const isDirect = q.has('bare') || q.has('embed') || q.has('at') || q.has('carrie
 
 if (isDirect) {
   // Direct single-window stream mode (100% backward compatible with capture_all.mjs & headless automation)
-  import('./stream.js?v=20261209f');
+  (window.__binpng ? Promise.resolve() : new Promise((r) => { const sc = document.createElement('script'); sc.src = 'binpng.js'; sc.onload = r; sc.onerror = r; document.head.appendChild(sc); })).then(() => import('./stream.js?v=20261209h'));
 } else {
   // Persistent Broadcast Receiver Shell — bottom bar stays 100% locked across channel switches!
   document.body.classList.add('shell-mode', 'shell-loading');
@@ -240,6 +240,8 @@ if (isDirect) {
     { id: '03-forest-house',   code: '03H', label: 'HIGHLAND', rtsp: 'rtsp://10.41.18.206:554/stream0', rf: 'RX -67 dBm', rate: '5.2 Mb/s H.265', src: 'scene03_live.html' },
     { id: '01c-dusk-corner',   code: '01C', label: 'DUSK',     rtsp: 'rtsp://10.41.18.204:554/stream0', rf: 'RX -64 dBm', rate: '4.8 Mb/s H.265', src: 'stream_view.html?scene=01c-dusk-corner' },
     { id: '04f-maison-coral',  code: '04F', label: 'FASHION',  rtsp: 'rtsp://10.41.18.207:554/stream0', rf: 'RX -61 dBm', rate: '5.0 Mb/s H.265', src: 'stream_view.html?scene=04f-maison-coral' },
+    { id: '05s-shopos-office', code: '05S', label: 'SHOPOS',   rtsp: 'rtsp://10.41.18.208:554/stream0', rf: 'RX -59 dBm', rate: '5.0 Mb/s H.265', src: 'stream_view.html?scene=05s-shopos-office' },
+    { id: '06l-sloosh-office', code: '06L', label: 'SLOOSH',   rtsp: 'rtsp://10.41.18.209:554/stream0', rf: 'RX -60 dBm', rate: '5.0 Mb/s H.265', src: 'stream_view.html?scene=06l-sloosh-office' },
   ];
 
   // Default to Laundry (02A) for everyone (fast load + WebGPU & WebGL2 fallback); explicit ?scene= still works

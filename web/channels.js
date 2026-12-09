@@ -6,6 +6,8 @@ export const CHANNELS = [
   { id: '02a-night-laundry', code: '02A', label: 'LAUNDRY',  href: 'index.html?scene=02a-night-laundry' },
   { id: '03-forest-house',   code: '03H', label: 'HIGHLAND', href: 'index.html?scene=03-forest-house' },
   { id: '04f-maison-coral',  code: '04F', label: 'FASHION',  href: 'index.html?scene=04f-maison-coral' },
+  { id: '05s-shopos-office', code: '05S', label: 'SHOPOS',   href: 'index.html?scene=05s-shopos-office' },
+  { id: '06l-sloosh-office', code: '06L', label: 'SLOOSH',   href: 'index.html?scene=06l-sloosh-office' },
 ];
 
 const STYLE_ID = 'is-ch-switcher-css';
