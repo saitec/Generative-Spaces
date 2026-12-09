@@ -1620,6 +1620,45 @@ if (guidedSim) {
         return items;
       },
     },
+  ] : SCENE === '04f-maison-coral' ? [
+    {
+      id: 'coral_sign',
+      kind: 'dial',
+      label: 'CORAL SIGN',
+      u: 0.537, v: 0.152,
+      arcUV: [0.600, 0.110],
+      roi: [0.435, 0.094, 0.638, 0.212],
+      min: 0, max: 1.2, defaultVal: 1.0,
+      isAuto: () => view.far === null,
+      getVal: () => view.far ?? shown.s?.far ?? 1.0,
+      setVal: (v) => { view.far = v; forceNextRender = true; },
+      setAuto: () => { view.far = null; forceNextRender = true; },
+    },
+    {
+      id: 'window_spots',
+      kind: 'dial',
+      label: 'WINDOW',
+      u: 0.285, v: 0.430,
+      arcUV: [0.330, 0.480],
+      roi: [0.167, 0.240, 0.403, 0.630],
+      min: 0, max: 1.2, defaultVal: 1.0,
+      isAuto: () => view.wall === null,
+      getVal: () => view.wall ?? shown.s?.wall ?? 1.0,
+      setVal: (v) => { view.wall = v; forceNextRender = true; },
+      setAuto: () => { view.wall = null; forceNextRender = true; },
+    },
+    {
+      id: 'store_power',
+      kind: 'radial',
+      u: 0.546, v: 0.480,
+      arcUV: [0.560, 0.500],
+      roi: [0.476, 0.300, 0.616, 0.700],
+      getItems: () => [
+        { label: 'OPEN',      active: view.wall === null && view.far === null, onClick: () => { view.wall = null; view.far = null; forceNextRender = true; } },
+        { label: 'CLOSING',   active: view.wall === 0 && view.far !== 0,       onClick: () => { view.wall = 0; view.far = null; forceNextRender = true; } },
+        { label: 'LIGHTS OFF', active: view.wall === 0 && view.far === 0,      onClick: () => { view.wall = 0; view.far = 0; forceNextRender = true; } },
+      ],
+    },
   ] : [];
 
   if (sceneHotspots.length) {

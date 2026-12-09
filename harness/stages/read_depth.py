@@ -8,7 +8,7 @@ from moge.model.v2 import MoGeModel
 scene = Path(sys.argv[1]); img_path, out = scene / "plate/plate.jpg", scene / "read"
 out.mkdir(parents=True, exist_ok=True)
 MODEL = "Ruicheng/moge-2-vitl-normal"
-dev = torch.device("cuda:0")
+dev = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
 t0 = time.time()
 model = MoGeModel.from_pretrained(MODEL).to(dev).eval()
@@ -20,8 +20,8 @@ H, W = rgb.shape[:2]
 x = torch.tensor(rgb / 255, dtype=torch.float32, device=dev).permute(2, 0, 1)
 t0 = time.time()
 with torch.no_grad():
-    o = model.infer(x)
-torch.cuda.synchronize()
+    o = model.infer(x, use_fp16=torch.cuda.is_available())
+torch.cuda.synchronize() if torch.cuda.is_available() else None
 t_inf = time.time() - t0
 o = {k: v.float().cpu().numpy() if torch.is_tensor(v) else v for k, v in o.items()}
 print("keys:", {k: getattr(v, "shape", v) for k, v in o.items()})

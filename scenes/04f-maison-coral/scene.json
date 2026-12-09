@@ -1,0 +1,185 @@
+{
+ "name": "04f-maison-coral",
+ "stream": {
+  "tap_code": "04F",
+  "osd_cam": "CAM-04F  MAISON CORAL",
+  "rtsp": "rtsp://10.41.18.206:554/stream0",
+  "tz_offset_h": 4,
+  "defaults": {
+   "snow": 0,
+   "fog": 0.7,
+   "shutter": 50
+  },
+  "camera": {
+   "wall_tint": [
+    1.0,
+    0.97,
+    0.95
+   ],
+   "far_tint": [
+    1.0,
+    0.96,
+    0.97
+   ],
+   "sat": 0.95,
+   "iso": 1.4,
+   "night_cmos": 1.0
+  },
+  "audio_profile": "night_laundry"
+ },
+ "split_lights": {
+  "direct_hi": false,
+  "wall_warm_only": true,
+  "far_warm_only": false,
+  "far_window_r": null,
+  "far_red_weight": 0.65,
+  "far_floor": 0.0006,
+  "far_reach_sigma": 12,
+  "far_reach_thresh": 0.0015
+ },
+ "proxy": {
+  "tag": "m1",
+  "samples": 256,
+  "sigma": 0.03,
+  "g": 0.75,
+  "model": 1
+ },
+ "extend_lights": {
+  "enabled": false,
+  "proxy_tag": "m1"
+ },
+ "cables": {
+  "enabled": false
+ },
+ "objects": [],
+ "events": [
+  {
+   "id": "window_stutter",
+   "kind": "channel",
+   "label": "Window spot flicker",
+   "hotkey": "1",
+   "channel": "wall",
+   "effect": "stutter",
+   "lead_s": 0,
+   "duration_s": 1.3,
+   "schedule": {
+    "mode": "ambient",
+    "period_s": 24,
+    "prob": 0.25,
+    "offset_s": 5,
+    "jitter_s": 14,
+    "duration_range_s": [
+     0.25,
+     1.6
+    ],
+    "salt": 401
+   },
+   "audio": "ballast_crackle",
+   "tags": [
+    "electrical"
+   ]
+  },
+  {
+   "id": "window_dropout",
+   "kind": "channel",
+   "label": "Window lights out",
+   "hotkey": "2",
+   "channel": "wall",
+   "effect": "dropout",
+   "dark_s": 3.0,
+   "lead_s": 0,
+   "duration_s": 8.0,
+   "schedule": {
+    "mode": "ambient",
+    "period_s": 420,
+    "offset_s": 40,
+    "jitter_s": 300,
+    "dark_range_s": [
+     2.0,
+     4.5
+    ],
+    "salt": 409
+   },
+   "audio": "ballast_crackle",
+   "tags": [
+    "electrical",
+    "darkness"
+   ]
+  },
+  {
+   "id": "sign_stutter",
+   "kind": "channel",
+   "label": "Coral sign flicker",
+   "hotkey": "3",
+   "channel": "far",
+   "effect": "stutter",
+   "lead_s": 0,
+   "duration_s": 1.2,
+   "schedule": {
+    "mode": "ambient",
+    "period_s": 19,
+    "prob": 0.3,
+    "offset_s": 9,
+    "jitter_s": 11,
+    "duration_range_s": [
+     0.2,
+     1.4
+    ],
+    "salt": 419
+   },
+   "audio": "ballast_crackle",
+   "tags": [
+    "electrical"
+   ]
+  },
+  {
+   "id": "sign_dropout",
+   "kind": "channel",
+   "label": "Coral sign cutout",
+   "hotkey": "4",
+   "channel": "far",
+   "effect": "dropout",
+   "dark_s": 2.6,
+   "lead_s": 0,
+   "duration_s": 7.0,
+   "schedule": {
+    "mode": "ambient",
+    "period_s": 360,
+    "offset_s": 110,
+    "jitter_s": 260,
+    "dark_range_s": [
+     2.0,
+     4.0
+    ],
+    "salt": 431
+   },
+   "audio": "ballast_crackle",
+   "tags": [
+    "electrical",
+    "darkness"
+   ]
+  }
+ ],
+ "air": {
+  "proxy_tag": null,
+  "fog_sigma": 0.036,
+  "fog_scatter_min": 0.03
+ },
+ "wind": {
+  "dir": [
+   0.9,
+   -0.42
+  ]
+ },
+ "gbuffer": {
+  "width": 4128,
+  "variants": [
+   {
+    "mode": "plate",
+    "out": "bundle/gbuffer.png",
+    "vis_out": "proxy/gbuffer_vis.png"
+   }
+  ]
+ },
+ "verify_judges": []
+}

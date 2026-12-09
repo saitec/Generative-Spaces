@@ -58,7 +58,8 @@ def shift(a, ax, n):
     idxs = torch.clamp(torch.arange(a.shape[ax], device=dev) - n, 0, a.shape[ax] - 1); return a.index_select(ax, idxs)
 
 
-dt = 0.15; steps, keep = 1100, 500; acc = torch.zeros_like(vel); acc2 = torch.zeros(X, Y, Zn, device=dev)
+import os
+dt = 0.15; steps, keep = int(os.environ.get("WIND_STEPS", 1100)), int(os.environ.get("WIND_KEEP", 500)); acc = torch.zeros_like(vel); acc2 = torch.zeros(X, Y, Zn, device=dev)
 with torch.no_grad():
     for it in range(steps):
         vel = sample(vel, idx - vel * dt / h)                                                 # carry the wind along itself
