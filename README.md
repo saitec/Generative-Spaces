@@ -1,65 +1,69 @@
 # generative spaces
 
-**one photo in. a street you can poke at out.**
+**one photo in. a relightable, drivable street out.**
 
-this is my playground on top of [open scenes](https://github.com/egeozin/open-scenes) by ege ozin. same engine, same idea. you take a single photo, read its depth, split its lights apart, and it comes alive in the browser.
+built on [open scenes](https://github.com/egeozin/open-scenes) by ege ozin. same pipeline: one plate, MoGe-2 metric depth and intrinsics, lamps split into linear light layers, rendered live in WebGPU (WebGL2 fallback).
 
-i added three new streets and a little delivery rover that drives around all of them.
+on top: three new plates, a shared 26-part rover with depth-tested compositing, and a street fx pass for rain, orbs and lamp behaviour.
 
-### [try it live →](https://saitec.github.io/Generative-Spaces/) &nbsp;·&nbsp; [how it works →](docs/STREET.md)
+### [try it live →](https://saitec.github.io/Generative-Spaces/) &nbsp;·&nbsp; [technical write-up →](docs/STREET.md)
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <a href="https://saitec.github.io/Generative-Spaces/?scene=04f-maison-coral"><img src="docs/street/rover_coral.gif" alt="04F maison coral"></a><br>
+      <a href="https://saitec.github.io/Generative-Spaces/stream_view.html?scene=04f-maison-coral"><img src="docs/street/rover_coral.gif" alt="04F maison coral"></a><br>
       <strong>04F · maison coral</strong><br>
-      <sub>a tiny boutique on a wet corner</sub>
+      <sub>tube sign + incandescent window · rain 0.6</sub>
     </td>
     <td align="center" width="33%">
-      <a href="https://saitec.github.io/Generative-Spaces/?scene=05s-shopos-office"><img src="docs/street/rover_shopos.gif" alt="05S shopos"></a><br>
+      <a href="https://saitec.github.io/Generative-Spaces/stream_view.html?scene=05s-shopos-office"><img src="docs/street/rover_shopos.gif" alt="05S shopos"></a><br>
       <strong>05S · shopos</strong><br>
-      <sub>our office, late at night</sub>
+      <sub>two tube channels · spinning asterisk sprite</sub>
     </td>
     <td align="center" width="33%">
-      <a href="https://saitec.github.io/Generative-Spaces/?scene=06l-sloosh-office"><img src="docs/street/rover_sloosh.gif" alt="06L sloosh"></a><br>
+      <a href="https://saitec.github.io/Generative-Spaces/stream_view.html?scene=06l-sloosh-office"><img src="docs/street/rover_sloosh.gif" alt="06L sloosh"></a><br>
       <strong>06L · sloosh</strong><br>
-      <sub>the studio. the sign has eyes, and they watch you</sub>
+      <sub>sodium sign · eye sprites track the rover</sub>
     </td>
   </tr>
 </table>
 
-## what you can do
+## what's running
 
-tap the sidewalk and the rover drives there. it knows where the walls are.
+**plate.** `photo = base + wall + far`, all in linear light. each dial scales one layer. lamp colour is a live tint on that layer, not a grade on the frame.
 
-hover the white dots to dim a sign or close the shop for the night. the rover picks up the change, because it's lit by the same lights.
+**rover.** HMESH001 mesh, 48-byte vertices, 26 rigid parts (wheel spin, knuckle steer). PBR from a 4×2 albedo/normal/ORM atlas. every fragment is depth-tested against the plate's metric depth (R16F, linear filtered, soft edge). it drives a Catmull-Rom loop on a sidewalk grid eroded by half its width, and snaps to an SVD-fitted ground plane.
 
-honk, repaint it, kill the headlamps, speed it up. on the sloosh street the eyes in the sign follow the rover around. tap them and they go dizzy. on the shopos street, tap the asterisk and it spins.
+**lighting match.** sidewalk radiance under each layer, divided by an assumed albedo of 0.28, gives the ambient. each lamp's point intensity is solved from that: `I = E · (r² + 0.35) / cosθ`.
 
-**street fx (new):** open the panel top right. make it rain, and only the drops near a lamp light up. drop a light orb and drag it around, it relights the wall and throws a streak across the wet road. flip a lamp off and on. tubes flicker, bulbs go red as they dim, the sloosh sign crawls from red to orange like a sodium lamp. switch between cctv and a clean photo.
+**street fx.** a WebGL2 pass on top, composited with `plus-lighter`. it writes `srgb(cur + add) − srgb(cur)`, so it can only add light.
+- orbs: pixels lifted to 3D from depth, diffuse + GGX (roughness 0.62 dry, 0.09 wet), 18-step contact shadow, mirrored streak on the wet planes. they also feed the rover's light list.
+- rain: 8 depth layers from 1.3 m out, 9.5 m/s fall, 1/50 s shutter (11–19 cm streaks), defocus ∝ |1/z − 1/6 m|, lit through a Henyey-Greenstein phase (g = 0.72).
+- lamps: `tube` flickers on, `incandescent` warms up and reddens with √k, `sodium` goes red to orange over 3 s.
+- camera: cctv (barrel, 4:2:0, OSD) or clean photo.
 
 ![street fx](docs/street/fx_orbs_coral.jpg)
 
-the original laundromat (02A) is in the live demo too. the dusk corner and the highland cottage are too heavy for pages, so they run locally.
+the laundromat (02A) is in the live build too. 01C and 03H are too heavy for Pages, so run them locally.
 
-## the trick, in one picture
+## light layers
 
 ![light layers](docs/street/lights_sloosh.gif)
 
-you ask an image model for the same photo with the lights off. then you subtract. whatever's left is the light itself, so you can dim it, flicker it, or kill it.
+ask Nano Banana 3 for the same plate with one channel off. subtract in linear space. the difference is that lamp's layer. dim it, tint it, or animate it, and the static pixels at k = 1 still match the photo.
 
-the full write-up, with the pipeline and the rover's tricks, lives in [docs/STREET.md](docs/STREET.md).
+full pipeline, data formats and parameters: [docs/STREET.md](docs/STREET.md).
 
-## run it yourself
+## run it
 
 ```bash
-git clone https://github.com/saitec/generative-spaces
-cd generative-spaces
-npm run fetch-assets:quick   # the original scenes, from upstream
+git clone https://github.com/saitec/Generative-Spaces
+cd Generative-Spaces
+npm run fetch-assets:quick   # upstream scenes from R2
 npm run serve                # http://127.0.0.1:8731/
 ```
 
-no npm install needed. node 20 and a webgpu browser (chrome, edge, safari 18+).
+no npm install. node 20+, plus Chrome, Edge or Safari 18+.
 
 ---
 

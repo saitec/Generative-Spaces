@@ -180,9 +180,9 @@ const ORB_COLS = [
   { name: 'white', c: [0.95, 0.95, 1.0] },
 ];
 const KINDS = {
-  tube: 'flickers on',
-  incandescent: 'warms up, goes red when dim',
-  sodium: 'red to orange in ~3 s',
+  tube: 'tube · 7-key flicker, 0.42 s',
+  incandescent: 'incandescent · τ 0.13 s, red ∝ √k',
+  sodium: 'sodium · 3 s warm-up, red → orange',
 };
 
 export async function mountFx({ canvas, bundle, dir, ctl }) {
@@ -337,12 +337,12 @@ export async function mountFx({ canvas, bundle, dir, ctl }) {
     el.innerHTML = `<div class="fx-hd"><i></i>street fx<b>${innerWidth < 700 ? '+' : '–'}</b></div><div class="fx-body">
       <h6>lights</h6><div id="fx-lamps"></div>
       <h6>weather</h6>
-      <div class="row"><label>rain</label></div><input type="range" id="fx-rain" min="0" max="1" step="0.01">
-      <div class="row"><label>fog</label></div><input type="range" id="fx-fog" min="0" max="1" step="0.01">
+      <div class="row"><label>rain<small>8 layers · 1/50 s · HG g 0.72</small></label></div><input type="range" id="fx-rain" min="0" max="1" step="0.01">
+      <div class="row"><label>fog<small>lamp glow + volumetric density</small></label></div><input type="range" id="fx-fog" min="0" max="1" step="0.01">
       <h6>light orbs</h6>
       <div class="row"><span id="fx-cols" style="display:flex;gap:8px"></span><span style="flex:1"></span><button class="btn" id="fx-orb">drop one</button></div>
-      <div class="row"><button class="btn" id="fx-clear">clear</button><span class="hint">drag to move · scroll to push back</span></div>
-      <h6>camera</h6>
+      <div class="row"><button class="btn" id="fx-clear">clear</button><span class="hint">GGX · 18-step shadow<br>drag · scroll = depth</span></div>
+      <h6>sensor</h6>
       <div class="seg" id="fx-cam"><button data-v="1">cctv</button><button data-v="0">photo</button></div>
     </div>`;
     canvas.closest('#pan-viewport')?.parentElement?.appendChild(el) || document.body.appendChild(el);

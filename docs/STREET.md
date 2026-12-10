@@ -1,132 +1,180 @@
-# generative spaces: a little rover, three new streets
+# generative spaces: technical notes
 
-so this started from ege ozin's open scenes. one photo in, a live street out. i wanted to see how far it goes.
-
-turns out pretty far. i made three new streets and dropped the laundromat rover from 02A into all of them. it drives around, hides behind plant pots, and picks up the light of whatever street it's on.
+three new plates on the open scenes engine. a shared rover composited into all of them. a street fx pass for rain, light orbs and lamp behaviour.
 
 | 04F · maison coral | 05S · shopos | 06L · sloosh |
 |---|---|---|
 | ![fashion store](street/rover_coral.gif) | ![shopos office](street/rover_shopos.gif) | ![sloosh studio](street/rover_sloosh.gif) |
-| a tiny boutique on a wet corner | our office, late night | the sloosh studio. yes the sign has eyes |
+| sign `tube`, window `incandescent` | sign `tube`, office `tube` | sign `sodium`, studio `incandescent` |
 
-## play with it
+## run
 
 ```bash
-npm run fetch-assets:quick   # pulls the original scenes
-npm run serve                # then open http://127.0.0.1:8731/
+npm run fetch-assets:quick   # upstream scenes
+npm run serve                # http://127.0.0.1:8731/
 ```
 
-add `?scene=04f-maison-coral`, `?scene=05s-shopos-office` or `?scene=06l-sloosh-office` to the url. `[` and `]` flip between streets.
+`stream_view.html?scene=04f-maison-coral | 05s-shopos-office | 06l-sloosh-office`. `[` and `]` switch channels.
 
-tap anywhere on the sidewalk and the rover drives there. it knows where the walls are, so it won't bump into them. hover the little white dots to dim the sign or the shop. there's a menu to close up for the night too.
-
-the rover has its own menu. patrol, park, drive off, honk. you can repaint it, kill the headlamps, speed it up, drop its crate.
-
-on the sloosh street, the eyes in the sign follow the rover around. tap them and they go dizzy. on the shopos street, tap the asterisk and it spins. a honk spins it too.
-
-## how a photo turns into a street
+## pipeline
 
 ```
-   one photo                     same photo, lights off (x2)
- ┌───────────┐                 ┌───────────┐   ┌───────────┐
- │   plate   │                 │ shop off  │   │  all off  │
- └─────┬─────┘                 └─────┬─────┘   └─────┬─────┘
-       │                             └───────┬───────┘
-       ▼                                     ▼
- ┌───────────┐                       ┌───────────────┐
- │  moge-2   │  depth + camera       │ split lights  │  photo = base + shop + sign
- └─────┬─────┘                       └───────┬───────┘
-       │                                     │
-       ├──────────────┬──────────────────────┤
-       ▼              ▼                      ▼
- ┌───────────┐  ┌───────────┐         ┌─────────────┐
- │ air, wind │  │ g-buffer  │         │ actors prep │  where's the sidewalk,
- └─────┬─────┘  └─────┬─────┘         └──────┬──────┘  where can it drive,
-       └──────────────┴──────────┬───────────┘         how bright is it
-                                 ▼
-                         ┌───────────────┐
-                         │  bundle.json  │
-                         └───────┬───────┘
-                                 ▼
-            ┌────────────────────────────────────────┐
-            │ in the browser                         │
-            │   webgpu engine  →  the photo, relit   │
-            │   actors layer   →  rover on top       │
-            └────────────────────────────────────────┘
+   plate.jpg (2752×1536)           helpers: lights-off plates (Nano Banana 3)
+ ┌───────────┐                   ┌────────────┐   ┌────────────┐
+ │   plate   │                   │ wall off   │   │  all off   │
+ └─────┬─────┘                   └─────┬──────┘   └─────┬──────┘
+       │                               └────────┬───────┘
+       ▼                                        ▼
+ ┌───────────┐  K (fx, fy)           ┌────────────────────┐
+ │  MoGe-2   │  metric depth, N      │ split_lights       │  linear: P = B + Lw + Lf
+ │  (fp32)   │                       │ align · gain · clean│
+ └─────┬─────┘                       └─────────┬──────────┘
+       ├───────────────┬───────────────────────┤
+       ▼               ▼                       ▼
+ ┌───────────┐  ┌────────────┐        ┌────────────────────┐
+ │ air, wind │  │  g-buffer  │        │ actors_prep.py     │  planes, walk grid,
+ └─────┬─────┘  └─────┬──────┘        │                    │  ambient, lamp cal
+       └──────────────┴────────┬──────┴─────────┬──────────┘
+                               ▼                │
+                       ┌───────────────┐        │
+                       │  bundle.json  │◄───────┘
+                       └───────┬───────┘
+                               ▼
+   ┌──────────────────────────────────────────────────────────────┐
+   │ browser                                                      │
+   │  render_webgpu.js  plate relight, fog, cctv sensor model     │
+   │  actors_layer.js   WebGL2, rover, depth-tested, z-index 1    │
+   │  fx_layer.js       WebGL2, rain/orbs/glow, plus-lighter, z 2  │
+   └──────────────────────────────────────────────────────────────┘
 ```
 
-![every stage, one photo](street/pipeline.jpg)
+![every stage, one plate](street/pipeline.jpg)
 
-## the light switch trick
+## light layers
 
-this is my favourite bit. the engine doesn't guess how to relight anything. you ask an image model for the same photo with the lights off. then you subtract.
+the renderer never guesses at relighting. each lamp channel is a measured difference image.
 
-whatever's left is the light itself. save that as a layer and boom, you've got a dimmer.
+```
+P  = B + Lw + Lf                 linear light, per pixel
+D  = B + kw·tw·Lw + kf·tf·Lf + Fix·(1 − kw)
+```
+
+`k` is the dial value. `t` is a live RGB tint, used by the lamp curves below. `Fix` restores what the lamp-free plate lacks under the wall lamp. at `k = 1` and `t = 1`, static pixels reconstruct the plate.
 
 | | | |
 |---|---|---|
 | ![coral lights](street/lights_coral.gif) | ![shopos lights](street/lights_shopos.gif) | ![sloosh lights](street/lights_sloosh.gif) |
 
-## what's new in this fork
-
-| file | what it does |
-|---|---|
-| `web/actors_layer.js` | the rover layer. works on any scene that has `actors_layer` in its bundle. checks every pixel against the photo's depth so it can hide behind stuff |
-| `tools/actors_prep.py` | finds the sidewalk, works out where the rover can drive, measures how bright each light is |
-| `tools/compose_logos.py` | paints the real shopos and sloosh logos into all three photos so the light split stays clean |
-| `web/binpng.js`, `tools/bin_to_b64.py` | some hosts refuse binary files. this ships them as text instead |
-| `harness/lib/verify_live_linux.mjs` | the live tester, running on linux with software webgpu |
-| `scenes/04f…`, `05s…`, `06l…` | the three streets, files and all |
-| `scenes/shared/rover/` | one copy of the rover everyone shares |
-
-## why the rover doesn't look pasted on
+## rover compositing
 
 ![rover close-ups](street/rover_closeups.jpg)
 
-it hides properly. every pixel checks the depth map, and the edges stay soft, not jaggy.
+| piece | detail |
+|---|---|
+| mesh | `HMESH001`. 48-byte vertices: pos3, nrm3, uv2, mat, ao, extra, part. 26 rigid parts. wheels spin on Ry, knuckles steer on Rz |
+| materials | 4×2 albedo / normal / ORM atlas at 2048×1024, sampled as texture arrays. clear-coat on paint |
+| depth | `depth_mm`: 1032×576 uint16 millimetres, shipped as base64 text (some static hosts refuse binaries). uploaded as R16F, linear filtered |
+| occlusion | soft test, `occ = smoothstep(0.3, 0.1, z_frag − z_scene)`. stable edges, no stair-stepping |
+| ground | sidewalk and road planes fit by iterated SVD on depth points with Nᵧ > 0.85, outliers rejected at 0.02 m + 1.5σ |
+| drivable area | pixels within 4.5 cm of the sidewalk plane, Nᵧ > 0.8, z < 25 m. downsampled to a 138×77 grid, opened, then eroded with a 15×5 ellipse (half the rover's width) |
+| path | Catmull-Rom patrol loop, out along 42 % and back along 82 % of the walkable band's depth |
+| ambient | median sidewalk radiance per layer ÷ albedo 0.28 → sky term per channel |
+| lamps | each point light solved from measured sidewalk irradiance: `I = E · (r² + 0.35) / max(cosθ, 0.3)` |
 
-it sits on the actual ground. no sidewalk is perfectly flat, so the rover snaps to whatever the depth says is under it.
+the base paint is near-black at night. albedo is lifted 2.6× so the silhouette reads.
 
-it wears the street's light. i measure how bright the pavement is under each light, then light the rover the same way.
-
-and it keeps its distance. the area it can drive on is the sidewalk, shrunk by half a rover. no more clipping into walls.
-
-## real logos, baked in
+## logos
 
 ![the signs](street/logos.jpg)
 
-both logos are the real ones, pulled from shopos.ai and the sloosh design system. they're painted into the photo itself. only the moving bits get drawn live.
+the real ShopOS and Sloosh marks are composited into the plate and both helper plates before the split, so the sign lands cleanly in one light layer.
 
-## street fx: rain, orbs, lamps with moods
+- ShopOS: white mark at 84 % panel width, letters ×1.0 lit and ×0.22 off.
+- Sloosh: yellow wordmark ×1.0 lit and ×0.30 off. pupils removed from the plate, then redrawn live as sprites that track the rover.
 
-this part is lifted from [kana's rainy alley](https://x.com/KanaWorks_AI/status/2130907191117062567). their notes were so good an agent could rebuild it, so we did, on our streets.
+## street fx
+
+after [KANA's rainy-alley relight notes](https://x.com/KanaWorks_AI/status/2130907191117062567), rebuilt on this engine.
 
 ![orbs](street/fx_orbs_coral.jpg)
 
-it's one extra webgl2 canvas on top, set to `plus-lighter`. so it can only add light, never smudge the photo.
+**compositing.** one full-screen WebGL2 pass over the stream, `mix-blend-mode: plus-lighter`. it estimates the current frame as `cur = plate_lin · (0.35 + 0.65·k̄)` and writes `Δ = srgb(cur + add) − srgb(cur)`, premultiplied with `α = max(Δ)`. light is only ever added, at display-correct strength.
 
-**orbs.** every pixel gets lifted back into 3d from the metric depth map. then the orb lights it: diffuse, plus ggx with roughness 0.09 on the wet ground. an 18-step contact shadow walks through the depth map toward the orb. the wet road also gets that long vertical streak. the rover feels them too, they're fed into its lights.
+**geometry.** each pixel is lifted to camera space from depth:
 
-**rain.** 8 layers of streaks at real depths. 1/50 s shutter, so each drop is 11 to 19 cm long. drops away from the 6 m focus get fatter and fainter. each lamp lights them through a henyey-greenstein phase, so only the back-lit ones glow. puddles get little rings.
+```
+P = ((u − ½)/fx · z,  −(v − ½)/fy · z,  z)        proj(P) = (½ + fx·x/z,  ½ − fy·y/z)
+```
 
-**lamps with moods.** each light has a kind in `scene.json`. `tube` flickers a few times when it comes on. `incandescent` warms up and goes red as you dim it. `sodium` takes about 3 s to go from red to orange. the colour is a live tint on the light layer, so the photo's own lamp light changes colour.
+normals come from `cross(∂P/∂u, ∂P/∂v)` over 1.5 texels. pixels within 3–12 cm of a fitted plane and 1.2–40 m away are flagged wet, and take the plane normal.
+
+**orbs** (max 3, also pushed into the rover's light list)
+
+| term | value |
+|---|---|
+| BRDF | Lambert + GGX, Schlick F₀ = 0.02 |
+| roughness | 0.62 dry, 0.09 wet |
+| falloff | `1 / (d² + 0.03)` |
+| contact shadow | 18 steps from P + 0.03 N toward the orb, each reprojected into depth; occluded when 0.04 m < Δz < 1.2 m |
+| wet streak | mirror the orb across the ground plane, Gaussian in x (σ ≈ 6 mm + 2 cm·d/12), exponential tail in y |
+| sprite | 7 cm core, depth-tested against the plate |
+
+**rain**
+
+| term | value |
+|---|---|
+| layers | 8, at z = 1.3 · 1.34ˡ m (≈1.3 → 10 m) |
+| fall speed | 9.5 m/s, wind slant 0.08 |
+| streak length | 11–19 cm (1/50 s shutter) |
+| defocus | CoC ∝ \|1/z − 1/6\| (focus at 6 m). width grows, intensity drops to keep energy constant |
+| occlusion | per layer, `smoothstep(−0.3, 0.3, z_scene − z_layer)` |
+| lighting | every lamp and orb through Henyey-Greenstein, g = 0.72, so back-lit drops glow |
+| puddles | rings on a 0.32 m ground grid, 3×3 neighbours, radius 0 → 13 cm, also perturb the wet streaks |
+
+**fog glow.** each lamp adds `C · e^(−r/0.05) · fog · 0.025` around its projection. the fog dial also drives the engine's own volumetric fog (`view.fog = 0.4 + 1.4·fog`).
+
+**lamp curves.** set per channel as `stream.ui.<sign|interior>.kind` in `scene.json`. they drive `k` and the layer tint `t`.
+
+| kind | switch on | dimmed / switch off |
+|---|---|---|
+| `tube` | 7-keyframe flicker over 0.42 s, slightly cool tint | 80 ms cut |
+| `incandescent` | `k = 1 − e^(−t/0.13)` | `k = e^(−t/0.16)`. tint lerps (1, 0.5, 0.2) → 1 by √k |
+| `sodium` | smoothstep over 3 s, k from 0.12, tint (1, 0.28, 0.12) → 1 | 0.5 s fade |
 
 ![cctv](street/fx_cctv_shopos.jpg)
 
-**camera.** cctv (barrel, 4:2:0, osd) or a clean photo. the engine already had both, the panel just puts them up front.
+**camera.** cctv mode: barrel distortion, 4:2:0 chroma, veil lift, OSD. photo mode drops all of it. same switch as the HD/CAM bar.
 
-poke it from the console too: `streetFx.rain(1)`, `streetFx.orb([0.4, 0.7])`, `streetFx.lamp('far', 0)`.
+**console API**
 
-## stuff that isn't perfect yet
+```js
+streetFx.rain(0..1)          streetFx.fog(0..1)
+streetFx.orb([u, v], col)    streetFx.clearOrbs()
+streetFx.lamp('far' | 'wall', k, animate = true)
+streetFx.state()
+```
 
-no blender for these three, so there's no movable 3d light and no people walking around like in 02A.
+## files
 
-the wind sim ran short so it'd finish on a cpu.
+| file | role |
+|---|---|
+| `web/fx_layer.js` | street fx pass, panel and lamp curves |
+| `web/actors_layer.js` | rover layer for any bundle with `actors_layer`. orbs arrive via `getLights().extra` |
+| `web/render_webgpu.js`, `web/render_webgl2.js` | `setTints(w, f)` for live per-layer colour |
+| `tools/actors_prep.py` | depth pack, plane fits, walk grid, ambient, lamp calibration |
+| `tools/compose_logos.py` | logo compositing into plate and helpers |
+| `web/binpng.js`, `tools/bin_to_b64.py` | binary → base64 text fallback for static hosts |
+| `harness/lib/verify_live_linux.mjs` | headless verify on Linux, SwiftShader WebGPU |
+| `scenes/04f…`, `05s…`, `06l…` | plates, helpers, bundles |
+| `scenes/shared/rover/` | single shared rover mesh and atlases |
 
-the rover's real paint is almost black at night, so i brightened the body about 2.6x. otherwise you'd just see a dark blob.
+## known limits
 
-and i only ever tested frame rate on a cpu. it'll run way smoother on a real gpu.
+- no Blender pass on these plates, so no SDF-based ray-traced relight (the RT orb in 02A) and no mocap pedestrians. fx orbs are screen-space: lit from depth, with no GI.
+- the albedo for orb lighting is a proxy taken from the plate (`√plate · 0.9`), not a true de-lit albedo.
+- wind sim stepped short so it finishes on CPU.
+- frame rate measured on SwiftShader only.
 
-## thanks
+## credits
 
-generative spaces is built on [open scenes](https://github.com/egeozin/open-scenes) by ege ozin, MIT licensed. the rover and its materials come from his 02A scene. the photos were made on sloosh. depth is moge-2.
+built on [open scenes](https://github.com/egeozin/open-scenes) by ege ozin, MIT. rover mesh and materials from his 02A scene. plates generated on Sloosh. depth from MoGe-2. fx approach after KANA (@KanaWorks_AI).

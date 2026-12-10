@@ -333,7 +333,7 @@ if (bundle.actors_layer) {
     .then((m) => m.mountActors({ canvas, bundle, dir: DIR, getLights: () => { try { return { wall: shown.s?.wall ?? 1, far: shown.s?.far ?? 1, extra: fxApi?.extraLights?.() }; } catch { return { wall: 1, far: 1 }; } } }))
     .then((a) => { actorsApi = a; window.sceneActors = a; })
     // street fx: rain, fog glow, light orbs, lamp personalities, cctv/photo switch
-    .then(() => import('./fx_layer.js?v=20261210b'))
+    .then(() => import('./fx_layer.js?v=20261210c'))
     .then((m) => m.mountFx({ canvas, bundle, dir: DIR, ctl: {
       get: (k) => view[k],
       set: (k, v) => { view[k] = v; forceNextRender = true; },
