@@ -6742,6 +6742,11 @@ fn palmProj(wp: vec3f, pLight: vec3f, palmCtr: vec3f) -> vec4f {
   for (let i = 0; i < 2; i++) { const e = await device.popErrorScope(); if (e) throw new Error('WebGPU: ' + e.message); }
 
   return {
+    // live lamp colour (incandescent reddening, sodium warm-up): multiplies the scene's own wall/far tints
+    setTints(w, f) {
+      if (w) udata.set([wTint[0] * w[0], wTint[1] * w[1], wTint[2] * w[2]], 20);
+      if (f) udata.set([fTint[0] * f[0], fTint[1] * f[1], fTint[2] * f[2]], 24);
+    },
     // u: { res: [w, h], t, wallI, farI, path, exposure, frame, split, noise, snow, fog, evI, evK, evGrid, air: { offset, clock, wind, shutter } }
     draw(u) {
       udata.set([u.res[0], u.res[1]], 0);

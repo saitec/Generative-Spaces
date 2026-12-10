@@ -13,6 +13,7 @@ uniform sampler2D uBase, uWall, uFar, uDepth, uPlate, uEvent;
 uniform float uEvI, uEvK; uniform vec2 uEvGrid;   // event light: strength, position along its keys, atlas columns and rows
 uniform vec2 uRes, uImg;          // canvas and plate size in pixels
 uniform float uT;                 // seconds, wrapped (fog and snow motion)
+uniform vec3 uWallT, uFarT;
 uniform float uWallI, uFarI, uPath, uExposure, uFrame, uSplit, uNoise, uSnow, uFog;
 
 float h11(float n) { return fract(sin(n) * 43758.5453123); }
@@ -30,7 +31,7 @@ vec3 light(sampler2D s, vec2 uv, float lod) { float l = lod > 0. ? max(0., lod +
 // One key of the event atlas. The frame is kept 1% inside its tile so neighbours do not bleed in.
 vec3 evKey(float k, vec2 uv) { vec2 cell = vec2(mod(k, uEvGrid.x), floor(k / uEvGrid.x)); vec3 c = textureLod(uEvent, (cell + clamp(uv, .01, .99)) / uEvGrid, 0.).rgb; return c * c; }
 vec3 evLight(vec2 uv) { if (uEvI <= 0.) return vec3(0.); float k = floor(uEvK); return mix(evKey(k, uv), evKey(k + 1., uv), uEvK - k) * uEvI; }
-vec3 lit(vec2 uv, float lod) { return textureLod(uBase, uv, lod).rgb + light(uWall, uv, lod) * uWallI + light(uFar, uv, lod) * uFarI + evLight(uv); }
+vec3 lit(vec2 uv, float lod) { return textureLod(uBase, uv, lod).rgb + light(uWall, uv, lod) * uWallI * uWallT + light(uFar, uv, lod) * uFarI * uFarT + evLight(uv); }
 vec3 toSRGB(vec3 c) { c = max(c, 0.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 
 void main() {
@@ -56,7 +57,7 @@ void main() {
   float a = uFog * reach * (bank * .55 + wisp * .2);
   col = mix(col, air, clamp(a, -.35, .5));
   // Glow in the air around the lamps breathes with the banks passing through it.
-  vec3 glow = light(uWall, uv, 5.) * uWallI + light(uFar, uv, 4.) * uFarI;
+  vec3 glow = light(uWall, uv, 5.) * uWallI * uWallT + light(uFar, uv, 4.) * uFarI * uFarT;
   col += glow * uFog * (.10 + .5 * (bank + wisp * .6)) * (.35 + reach);
 
   // A little snow in the air: only visible where light catches it.
@@ -73,10 +74,10 @@ void main() {
 
   // The camera. Halation, exposure, then sensor noise in linear light: shot noise grows with the signal, read noise
   // does not, and both are new every frame.
-  col += (light(uWall, uv, 3.) * uWallI + light(uFar, uv, 3.) * uFarI) * .05;
+  col += (light(uWall, uv, 3.) * uWallI * uWallT + light(uFar, uv, 3.) * uFarI * uFarT) * .05;
   // The lamps themselves are far brighter than anything they light: a sensor exposed for this street clips them.
   vec3 ew = light(uWall, uv, 0.), ef = light(uFar, uv, 0.);
-  col += ew * uWallI * 5. * smoothstep(.22, .6, dot(ew, vec3(.3333))) + ef * uFarI * 3. * smoothstep(.45, .8, dot(ef, vec3(.3333)));
+  col += ew * uWallI * uWallT * 5. * smoothstep(.22, .6, dot(ew, vec3(.3333))) + ef * uFarI * uFarT * 3. * smoothstep(.45, .8, dot(ef, vec3(.3333)));
   col *= uExposure;
   if (uNoise > 0.) {
     vec2 px = floor(v * uRes);                        // one grain per display pixel
@@ -125,7 +126,9 @@ export async function init(canvas, images) {
   ['uBase', 'uWall', 'uFar', 'uDepth', 'uPlate', 'uEvent'].forEach((n, i) => gl.uniform1i(U[n], i));
   gl.uniform2f(U.uImg, images.plate.width, images.plate.height);
 
+  let wT = [1, 1, 1], fT = [1, 1, 1];
   return {
+    setTints(w, f) { if (w) wT = w; if (f) fT = f; },
     // u: { res: [w, h], t, wallI, farI, path, exposure, frame, split, noise, snow, fog }
     draw(u) {
       const gw = gl.drawingBufferWidth || canvas.width || u.res[0];
@@ -134,7 +137,7 @@ export async function init(canvas, images) {
       gl.uniform2f(U.uRes, gw, gh);
       gl.uniform1f(U.uT, u.t);
       gl.uniform1f(U.uWallI, u.wallI); gl.uniform1f(U.uFarI, u.farI); gl.uniform1f(U.uPath, u.path); gl.uniform1f(U.uExposure, u.exposure);
-      gl.uniform1f(U.uFrame, u.frame);
+      gl.uniform1f(U.uFrame, u.frame); gl.uniform3fv(U.uWallT, wT); gl.uniform3fv(U.uFarT, fT);
       gl.uniform1f(U.uSplit, u.split); gl.uniform1f(U.uNoise, u.noise); gl.uniform1f(U.uSnow, u.snow); gl.uniform1f(U.uFog, u.fog);
       gl.uniform1f(U.uEvI, u.evI); gl.uniform1f(U.uEvK, u.evK); gl.uniform2f(U.uEvGrid, u.evGrid[0], u.evGrid[1]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

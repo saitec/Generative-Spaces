@@ -228,7 +228,7 @@ const want = params.get('gpu'), order = want === 'webgl2' || want === 'webgpu' ?
 for (const name of order) {
   try {
     const layers = name === 'webgl2' && bundle.cables ? Object.fromEntries(await Promise.all([['base', 'base.jpg'], ['wall', 'light_wall.jpg'], ['far', 'light_far.jpg']].map(async ([k, f]) => [k, await image('with_cables/' + f)]))) : { base, wall, far };
-    renderer = await (await import(`./render_${name}.js?v=20261208b`)).init(canvas, { ...layers, alley, washAtlas, washMask, puddleMask, rtAlbedo, rtMat, rtSdf, rtDepth16, rtIntGbuf, depth, plate, event, wind, fix, cables: cableStrips, gbuffer, actors: actorBins, actorTex }, bundle);
+    renderer = await (await import(`./render_${name}.js?v=20261210a`)).init(canvas, { ...layers, alley, washAtlas, washMask, puddleMask, rtAlbedo, rtMat, rtSdf, rtDepth16, rtIntGbuf, depth, plate, event, wind, fix, cables: cableStrips, gbuffer, actors: actorBins, actorTex }, bundle);
     document.body.dataset.renderer = name; break;
   } catch (e) {
     console.warn(`${name} did not start: ${e.message}`);
@@ -327,11 +327,21 @@ if (!eagerActors && !serverMode) {
 
 // 02A Guided Autonomous Carrier Vehicle (init BEFORE puddleMask.close() so per-wheel puddle contact samples the exact mask!)
 // Street actor layer (rover + clay critters) for scenes that ship bundle.actors_layer (04F, 05S, 06L)
-let actorsApi = null;
+let actorsApi = null, fxApi = null;
 if (bundle.actors_layer) {
-  import('./actors_layer.js?v=20261209m')
-    .then((m) => m.mountActors({ canvas, bundle, dir: DIR, getLights: () => { try { return { wall: shown.s?.wall ?? 1, far: shown.s?.far ?? 1 }; } catch { return { wall: 1, far: 1 }; } } }))
+  import('./actors_layer.js?v=20261210a')
+    .then((m) => m.mountActors({ canvas, bundle, dir: DIR, getLights: () => { try { return { wall: shown.s?.wall ?? 1, far: shown.s?.far ?? 1, extra: fxApi?.extraLights?.() }; } catch { return { wall: 1, far: 1 }; } } }))
     .then((a) => { actorsApi = a; window.sceneActors = a; })
+    // street fx: rain, fog glow, light orbs, lamp personalities, cctv/photo switch
+    .then(() => import('./fx_layer.js?v=20261210a'))
+    .then((m) => m.mountFx({ canvas, bundle, dir: DIR, ctl: {
+      get: (k) => view[k],
+      set: (k, v) => { view[k] = v; forceNextRender = true; },
+      setTints: (w, f) => { renderer?.setTints?.(w, f); forceNextRender = true; },
+      setIp: (on) => { view.setIpStream?.(on); forceNextRender = true; },
+      isIp: () => !!view.ipStream,
+    } }))
+    .then((f) => { fxApi = f; })
     .catch((e) => { console.error('actors layer failed', e); const el = document.createElement('div'); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;font:10px ui-monospace,monospace;color:#fff;background:rgba(160,30,30,.8);padding:3px 6px'; el.textContent = 'actors: ' + (e?.message || e); canvas.parentElement?.appendChild(el); });
 }
 const hasGuidedCarrier = SCENE === '02a-night-laundry' && !!bundle.events?.alley_courier;

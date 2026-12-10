@@ -97,6 +97,26 @@ and it keeps its distance. the area it can drive on is the sidewalk, shrunk by h
 
 both logos are the real ones, pulled from shopos.ai and the sloosh design system. they're painted into the photo itself. only the moving bits get drawn live.
 
+## street fx: rain, orbs, lamps with moods
+
+this part is lifted from [kana's rainy alley](https://x.com/KanaWorks_AI/status/2130907191117062567). their notes were so good an agent could rebuild it, so we did, on our streets.
+
+![orbs](street/fx_orbs_coral.jpg)
+
+it's one extra webgl2 canvas on top, set to `plus-lighter`. so it can only add light, never smudge the photo.
+
+**orbs.** every pixel gets lifted back into 3d from the metric depth map. then the orb lights it: diffuse, plus ggx with roughness 0.09 on the wet ground. an 18-step contact shadow walks through the depth map toward the orb. the wet road also gets that long vertical streak. the rover feels them too, they're fed into its lights.
+
+**rain.** 8 layers of streaks at real depths. 1/50 s shutter, so each drop is 11 to 19 cm long. drops away from the 6 m focus get fatter and fainter. each lamp lights them through a henyey-greenstein phase, so only the back-lit ones glow. puddles get little rings.
+
+**lamps with moods.** each light has a kind in `scene.json`. `tube` flickers a few times when it comes on. `incandescent` warms up and goes red as you dim it. `sodium` takes about 3 s to go from red to orange. the colour is a live tint on the light layer, so the photo's own lamp light changes colour.
+
+![cctv](street/fx_cctv_shopos.jpg)
+
+**camera.** cctv (barrel, 4:2:0, osd) or a clean photo. the engine already had both, the panel just puts them up front.
+
+poke it from the console too: `streetFx.rain(1)`, `streetFx.orb([0.4, 0.7])`, `streetFx.lamp('far', 0)`.
+
 ## stuff that isn't perfect yet
 
 no blender for these three, so there's no movable 3d light and no people walking around like in 02A.

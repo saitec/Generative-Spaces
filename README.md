@@ -36,6 +36,10 @@ hover the white dots to dim a sign or close the shop for the night. the rover pi
 
 honk, repaint it, kill the headlamps, speed it up. on the sloosh street the eyes in the sign follow the rover around. tap them and they go dizzy. on the shopos street, tap the asterisk and it spins.
 
+**street fx (new):** open the panel top right. make it rain, and only the drops near a lamp light up. drop a light orb and drag it around, it relights the wall and throws a streak across the wet road. flip a lamp off and on. tubes flicker, bulbs go red as they dim, the sloosh sign crawls from red to orange like a sodium lamp. switch between cctv and a clean photo.
+
+![street fx](docs/street/fx_orbs_coral.jpg)
+
 the original laundromat (02A) is in the live demo too. the dusk corner and the highland cottage are too heavy for pages, so they run locally.
 
 ## the trick, in one picture

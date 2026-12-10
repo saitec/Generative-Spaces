@@ -601,7 +601,13 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
     return out;
   }
 
-  const lightsFor = (lv) => cfg.lights.slice(0, 6).map((l) => ({ p: l.p, c: mul(l.c, (cfg.lit_cal ? 1 : cfg.amb ? 0.6 : 1) * l.channel === 'far' ? (lv.far ?? 1) : l.channel === 'wall' ? (lv.wall ?? 1) : 1) }));
+  // scene lamps follow their dial; orbs dropped from the fx panel (lv.extra) light the rover too
+  const lightsFor = (lv) => {
+    const cal = cfg.lit_cal ? 1 : cfg.amb ? 0.6 : 1;
+    const L = cfg.lights.map((l) => ({ p: l.p, c: mul(l.c, cal * (l.channel === 'far' ? (lv.far ?? 1) : l.channel === 'wall' ? (lv.wall ?? 1) : 1)) }));
+    const ex = (lv.extra || []).slice(0, 3);
+    return [...L.slice(0, 6 - ex.length), ...ex];
+  };
   const logo = { spin: 0, spinV: 0, dizzy: 0, blink: 0, blinkT: 3 };
 
   // ---------- input ----------

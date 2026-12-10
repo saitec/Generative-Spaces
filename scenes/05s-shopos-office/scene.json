@@ -1,382 +1,389 @@
 {
- "name": "05s-shopos-office",
- "stream": {
-  "tap_code": "05S",
-  "osd_cam": "CAM-05S  SHOPOS HQ",
-  "rtsp": "rtsp://10.41.18.208:554/stream0",
-  "tz_offset_h": 4,
-  "defaults": {
-   "snow": 0,
-   "fog": 0.7,
-   "shutter": 50
+  "name": "05s-shopos-office",
+  "stream": {
+    "tap_code": "05S",
+    "osd_cam": "CAM-05S  SHOPOS HQ",
+    "rtsp": "rtsp://10.41.18.208:554/stream0",
+    "tz_offset_h": 4,
+    "defaults": {
+      "snow": 0,
+      "fog": 0.7,
+      "shutter": 50
+    },
+    "camera": {
+      "wall_tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "far_tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "sat": 0.95,
+      "iso": 1.4,
+      "night_cmos": 1.0
+    },
+    "audio_profile": "night_laundry",
+    "ui": {
+      "sign": {
+        "label": "SHOPOS SIGN",
+        "uv": [
+          0.545,
+          0.255
+        ],
+        "roi": [
+          0.48,
+          0.2,
+          0.61,
+          0.31
+        ],
+        "kind": "tube"
+      },
+      "interior": {
+        "label": "OFFICE LIGHTS",
+        "uv": [
+          0.24,
+          0.5
+        ],
+        "roi": [
+          0.12,
+          0.34,
+          0.4,
+          0.68
+        ],
+        "kind": "tube"
+      },
+      "power": {
+        "uv": [
+          0.5,
+          0.58
+        ],
+        "roi": [
+          0.43,
+          0.38,
+          0.58,
+          0.68
+        ],
+        "labels": [
+          "OPEN LATE",
+          "EVERYONE LEFT",
+          "BLACKOUT"
+        ]
+      }
+    },
+    "fx": {
+      "rain": 0.35,
+      "fog": 0.35,
+      "rain_slant": 0.08
+    }
   },
-  "camera": {
-   "wall_tint": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "far_tint": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "sat": 0.95,
-   "iso": 1.4,
-   "night_cmos": 1.0
+  "split_lights": {
+    "direct_hi": false,
+    "wall_warm_only": true,
+    "far_warm_only": false,
+    "far_window_r": 0.07,
+    "far_red_weight": 0.0,
+    "far_floor": 0.0006,
+    "far_reach_sigma": 12,
+    "far_reach_thresh": 0.0015,
+    "wall_floor": 0.003,
+    "wall_reach_thresh": 0.003
   },
-  "audio_profile": "night_laundry",
-  "ui": {
-   "sign": {
-    "label": "SHOPOS SIGN",
-    "uv": [
-     0.545,
-     0.255
-    ],
-    "roi": [
-     0.48,
-     0.2,
-     0.61,
-     0.31
+  "proxy": {
+    "tag": "m1",
+    "samples": 256,
+    "sigma": 0.03,
+    "g": 0.75,
+    "model": 1
+  },
+  "extend_lights": {
+    "enabled": false,
+    "proxy_tag": "m1"
+  },
+  "cables": {
+    "enabled": false
+  },
+  "objects": [],
+  "events": [
+    {
+      "id": "window_stutter",
+      "kind": "channel",
+      "label": "Office light flicker",
+      "hotkey": "1",
+      "channel": "wall",
+      "effect": "stutter",
+      "lead_s": 0,
+      "duration_s": 1.3,
+      "schedule": {
+        "mode": "ambient",
+        "period_s": 24,
+        "prob": 0.25,
+        "offset_s": 5,
+        "jitter_s": 14,
+        "duration_range_s": [
+          0.25,
+          1.6
+        ],
+        "salt": 501
+      },
+      "audio": "ballast_crackle",
+      "tags": [
+        "electrical"
+      ],
+      "salt": 0
+    },
+    {
+      "id": "window_dropout",
+      "kind": "channel",
+      "label": "Office power dip",
+      "hotkey": "2",
+      "channel": "wall",
+      "effect": "dropout",
+      "dark_s": 3.0,
+      "lead_s": 0,
+      "duration_s": 8.0,
+      "schedule": {
+        "mode": "ambient",
+        "period_s": 420,
+        "offset_s": 40,
+        "jitter_s": 300,
+        "dark_range_s": [
+          2.0,
+          4.5
+        ],
+        "salt": 516
+      },
+      "audio": "ballast_crackle",
+      "tags": [
+        "electrical",
+        "darkness"
+      ],
+      "salt": 0
+    },
+    {
+      "id": "sign_stutter",
+      "kind": "channel",
+      "label": "Sign flicker",
+      "hotkey": "3",
+      "channel": "far",
+      "effect": "stutter",
+      "lead_s": 0,
+      "duration_s": 1.2,
+      "schedule": {
+        "mode": "ambient",
+        "period_s": 19,
+        "prob": 0.3,
+        "offset_s": 9,
+        "jitter_s": 11,
+        "duration_range_s": [
+          0.2,
+          1.4
+        ],
+        "salt": 533
+      },
+      "audio": "ballast_crackle",
+      "tags": [
+        "electrical"
+      ],
+      "salt": 0
+    },
+    {
+      "id": "sign_dropout",
+      "kind": "channel",
+      "label": "Sign cutout",
+      "hotkey": "4",
+      "channel": "far",
+      "effect": "dropout",
+      "dark_s": 2.6,
+      "lead_s": 0,
+      "duration_s": 7.0,
+      "schedule": {
+        "mode": "ambient",
+        "period_s": 360,
+        "offset_s": 110,
+        "jitter_s": 260,
+        "dark_range_s": [
+          2.0,
+          4.0
+        ],
+        "salt": 552
+      },
+      "audio": "ballast_crackle",
+      "tags": [
+        "electrical",
+        "darkness"
+      ],
+      "salt": 0
+    }
+  ],
+  "air": {
+    "proxy_tag": null,
+    "fog_sigma": 0.036,
+    "fog_scatter_min": 0.03
+  },
+  "wind": {
+    "dir": [
+      0.9,
+      -0.42
     ]
-   },
-   "interior": {
-    "label": "OFFICE LIGHTS",
-    "uv": [
-     0.24,
-     0.5
-    ],
-    "roi": [
-     0.12,
-     0.34,
-     0.4,
-     0.68
+  },
+  "gbuffer": {
+    "width": 2752,
+    "variants": [
+      {
+        "mode": "plate",
+        "out": "bundle/gbuffer.png",
+        "vis_out": "proxy/gbuffer_vis.png"
+      }
     ]
-   },
-   "power": {
-    "uv": [
-     0.5,
-     0.58
+  },
+  "verify_judges": [],
+  "actors": {
+    "sidewalk_fit_uv": [
+      0.05,
+      0.74,
+      0.6,
+      0.82
     ],
-    "roi": [
-     0.43,
-     0.38,
-     0.58,
-     0.68
+    "road_fit_uv": [
+      0.1,
+      0.93,
+      0.9,
+      0.99
     ],
-    "labels": [
-     "OPEN LATE",
-     "EVERYONE LEFT",
-     "BLACKOUT"
-    ]
-   }
+    "patrol_u": [
+      0.02,
+      0.8
+    ],
+    "stops_uv": [
+      [
+        0.5,
+        0.77
+      ]
+    ],
+    "park_uv": [
+      0.36,
+      0.78
+    ],
+    "away_uv": [
+      0.98,
+      0.69
+    ],
+    "walk_uv": [
+      0.0,
+      0.6,
+      1.0,
+      1.0
+    ],
+    "window_spot_uv": [
+      0.25,
+      0.75
+    ],
+    "window_face_uv": [
+      0.25,
+      0.55
+    ],
+    "lights": [
+      {
+        "p": [
+          -3.5,
+          1.0,
+          13.0
+        ],
+        "c": [
+          2.4,
+          2.3,
+          2.1
+        ],
+        "channel": "wall"
+      },
+      {
+        "p": [
+          -0.5,
+          1.0,
+          13.0
+        ],
+        "c": [
+          1.8,
+          1.7,
+          1.6
+        ],
+        "channel": "wall"
+      },
+      {
+        "p": [
+          0.3,
+          3.0,
+          12.0
+        ],
+        "c": [
+          0.8,
+          0.8,
+          0.85
+        ],
+        "channel": "far"
+      },
+      {
+        "p": [
+          8.5,
+          6.0,
+          10.0
+        ],
+        "c": [
+          2.4,
+          2.5,
+          2.7
+        ],
+        "channel": "sky"
+      }
+    ],
+    "sky": [
+      0.045,
+      0.05,
+      0.06
+    ],
+    "ground_bounce": [
+      0.02,
+      0.02,
+      0.02
+    ],
+    "critters": 0,
+    "paint": 0,
+    "ui": {
+      "rover_uv": [
+        0.05,
+        0.76
+      ],
+      "rover_style_uv": [
+        0.64,
+        0.82
+      ]
+    },
+    "bead": [
+      0.45,
+      1.0,
+      0.75
+    ],
+    "logo_fx": {
+      "kind": "spin",
+      "c": [
+        0.5718819424245121,
+        0.262161189929716
+      ],
+      "size_px": [
+        0.020285035629453683,
+        0.034109758511480605
+      ],
+      "tex": "logo_asterisk.png",
+      "bg": [
+        0.13199672102928162,
+        0.15398555994033813,
+        0.1649799942970276
+      ],
+      "skew": 0.10465116053819656
+    },
+    "antenna": false
   }
- },
- "split_lights": {
-  "direct_hi": false,
-  "wall_warm_only": true,
-  "far_warm_only": false,
-  "far_window_r": 0.07,
-  "far_red_weight": 0.0,
-  "far_floor": 0.0006,
-  "far_reach_sigma": 12,
-  "far_reach_thresh": 0.0015,
-  "wall_floor": 0.003,
-  "wall_reach_thresh": 0.003
- },
- "proxy": {
-  "tag": "m1",
-  "samples": 256,
-  "sigma": 0.03,
-  "g": 0.75,
-  "model": 1
- },
- "extend_lights": {
-  "enabled": false,
-  "proxy_tag": "m1"
- },
- "cables": {
-  "enabled": false
- },
- "objects": [],
- "events": [
-  {
-   "id": "window_stutter",
-   "kind": "channel",
-   "label": "Office light flicker",
-   "hotkey": "1",
-   "channel": "wall",
-   "effect": "stutter",
-   "lead_s": 0,
-   "duration_s": 1.3,
-   "schedule": {
-    "mode": "ambient",
-    "period_s": 24,
-    "prob": 0.25,
-    "offset_s": 5,
-    "jitter_s": 14,
-    "duration_range_s": [
-     0.25,
-     1.6
-    ],
-    "salt": 501
-   },
-   "audio": "ballast_crackle",
-   "tags": [
-    "electrical"
-   ],
-   "salt": 0
-  },
-  {
-   "id": "window_dropout",
-   "kind": "channel",
-   "label": "Office power dip",
-   "hotkey": "2",
-   "channel": "wall",
-   "effect": "dropout",
-   "dark_s": 3.0,
-   "lead_s": 0,
-   "duration_s": 8.0,
-   "schedule": {
-    "mode": "ambient",
-    "period_s": 420,
-    "offset_s": 40,
-    "jitter_s": 300,
-    "dark_range_s": [
-     2.0,
-     4.5
-    ],
-    "salt": 516
-   },
-   "audio": "ballast_crackle",
-   "tags": [
-    "electrical",
-    "darkness"
-   ],
-   "salt": 0
-  },
-  {
-   "id": "sign_stutter",
-   "kind": "channel",
-   "label": "Sign flicker",
-   "hotkey": "3",
-   "channel": "far",
-   "effect": "stutter",
-   "lead_s": 0,
-   "duration_s": 1.2,
-   "schedule": {
-    "mode": "ambient",
-    "period_s": 19,
-    "prob": 0.3,
-    "offset_s": 9,
-    "jitter_s": 11,
-    "duration_range_s": [
-     0.2,
-     1.4
-    ],
-    "salt": 533
-   },
-   "audio": "ballast_crackle",
-   "tags": [
-    "electrical"
-   ],
-   "salt": 0
-  },
-  {
-   "id": "sign_dropout",
-   "kind": "channel",
-   "label": "Sign cutout",
-   "hotkey": "4",
-   "channel": "far",
-   "effect": "dropout",
-   "dark_s": 2.6,
-   "lead_s": 0,
-   "duration_s": 7.0,
-   "schedule": {
-    "mode": "ambient",
-    "period_s": 360,
-    "offset_s": 110,
-    "jitter_s": 260,
-    "dark_range_s": [
-     2.0,
-     4.0
-    ],
-    "salt": 552
-   },
-   "audio": "ballast_crackle",
-   "tags": [
-    "electrical",
-    "darkness"
-   ],
-   "salt": 0
-  }
- ],
- "air": {
-  "proxy_tag": null,
-  "fog_sigma": 0.036,
-  "fog_scatter_min": 0.03
- },
- "wind": {
-  "dir": [
-   0.9,
-   -0.42
-  ]
- },
- "gbuffer": {
-  "width": 2752,
-  "variants": [
-   {
-    "mode": "plate",
-    "out": "bundle/gbuffer.png",
-    "vis_out": "proxy/gbuffer_vis.png"
-   }
-  ]
- },
- "verify_judges": [],
- "actors": {
-  "sidewalk_fit_uv": [
-   0.05,
-   0.74,
-   0.6,
-   0.82
-  ],
-  "road_fit_uv": [
-   0.1,
-   0.93,
-   0.9,
-   0.99
-  ],
-  "patrol_u": [
-   0.02,
-   0.8
-  ],
-  "stops_uv": [
-   [
-    0.5,
-    0.77
-   ]
-  ],
-  "park_uv": [
-   0.36,
-   0.78
-  ],
-  "away_uv": [
-   0.98,
-   0.69
-  ],
-  "walk_uv": [
-   0.0,
-   0.6,
-   1.0,
-   1.0
-  ],
-  "window_spot_uv": [
-   0.25,
-   0.75
-  ],
-  "window_face_uv": [
-   0.25,
-   0.55
-  ],
-  "lights": [
-   {
-    "p": [
-     -3.5,
-     1.0,
-     13.0
-    ],
-    "c": [
-     2.4,
-     2.3,
-     2.1
-    ],
-    "channel": "wall"
-   },
-   {
-    "p": [
-     -0.5,
-     1.0,
-     13.0
-    ],
-    "c": [
-     1.8,
-     1.7,
-     1.6
-    ],
-    "channel": "wall"
-   },
-   {
-    "p": [
-     0.3,
-     3.0,
-     12.0
-    ],
-    "c": [
-     0.8,
-     0.8,
-     0.85
-    ],
-    "channel": "far"
-   },
-   {
-    "p": [
-     8.5,
-     6.0,
-     10.0
-    ],
-    "c": [
-     2.4,
-     2.5,
-     2.7
-    ],
-    "channel": "sky"
-   }
-  ],
-  "sky": [
-   0.045,
-   0.05,
-   0.06
-  ],
-  "ground_bounce": [
-   0.02,
-   0.02,
-   0.02
-  ],
-  "critters": 0,
-  "paint": 0,
-  "ui": {
-   "rover_uv": [
-    0.05,
-    0.76
-   ],
-   "rover_style_uv": [
-    0.64,
-    0.82
-   ]
-  },
-  "bead": [
-   0.45,
-   1.0,
-   0.75
-  ],
-  "logo_fx": {
-   "kind": "spin",
-   "c": [
-    0.5718819424245121,
-    0.262161189929716
-   ],
-   "size_px": [
-    0.020285035629453683,
-    0.034109758511480605
-   ],
-   "tex": "logo_asterisk.png",
-   "bg": [
-    0.13199672102928162,
-    0.15398555994033813,
-    0.1649799942970276
-   ],
-   "skew": 0.10465116053819656
-  },
-  "antenna": false
- }
 }
