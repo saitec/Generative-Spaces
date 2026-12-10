@@ -6,22 +6,22 @@ this is my playground on top of [open scenes](https://github.com/egeozin/open-sc
 
 i added three new streets and a little delivery rover that drives around all of them.
 
-### [try it live →](https://saitec.github.io/generative-spaces/) &nbsp;·&nbsp; [how it works →](docs/STREET.md)
+### [try it live →](https://saitec.github.io/Generative-Spaces/) &nbsp;·&nbsp; [how it works →](docs/STREET.md)
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <a href="https://saitec.github.io/generative-spaces/?scene=04f-maison-coral"><img src="docs/street/rover_coral.gif" alt="04F maison coral"></a><br>
+      <a href="https://saitec.github.io/Generative-Spaces/?scene=04f-maison-coral"><img src="docs/street/rover_coral.gif" alt="04F maison coral"></a><br>
       <strong>04F · maison coral</strong><br>
       <sub>a tiny boutique on a wet corner</sub>
     </td>
     <td align="center" width="33%">
-      <a href="https://saitec.github.io/generative-spaces/?scene=05s-shopos-office"><img src="docs/street/rover_shopos.gif" alt="05S shopos"></a><br>
+      <a href="https://saitec.github.io/Generative-Spaces/?scene=05s-shopos-office"><img src="docs/street/rover_shopos.gif" alt="05S shopos"></a><br>
       <strong>05S · shopos</strong><br>
       <sub>our office, late at night</sub>
     </td>
     <td align="center" width="33%">
-      <a href="https://saitec.github.io/generative-spaces/?scene=06l-sloosh-office"><img src="docs/street/rover_sloosh.gif" alt="06L sloosh"></a><br>
+      <a href="https://saitec.github.io/Generative-Spaces/?scene=06l-sloosh-office"><img src="docs/street/rover_sloosh.gif" alt="06L sloosh"></a><br>
       <strong>06L · sloosh</strong><br>
       <sub>the studio. the sign has eyes, and they watch you</sub>
     </td>
