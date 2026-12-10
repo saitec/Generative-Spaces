@@ -303,34 +303,34 @@ export async function mountFx({ canvas, bundle, dir, ctl }) {
   function buildPanel() {
     const css = document.createElement('style');
     css.textContent = `
-#fx-panel{position:absolute;right:12px;top:12px;z-index:6;width:212px;font:11px/1.3 ui-sans-serif,system-ui,-apple-system,sans-serif;color:#f4ecea;
-  background:rgba(22,18,19,.72);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.09);
-  border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);user-select:none;overflow:hidden;transition:width .2s}
+#fx-panel{position:absolute;right:16px;top:16px;z-index:6;width:268px;font:500 13.5px/1.3 ui-sans-serif,system-ui,-apple-system,sans-serif;color:#f4ecea;
+  background:rgba(20,16,17,.82);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.09);
+  border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.35);user-select:none;overflow:hidden;transition:width .2s}
 #fx-panel.min{width:auto}
 #fx-panel.min .fx-body{display:none}
-#fx-panel .fx-hd{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;font-weight:600;letter-spacing:.02em}
-#fx-panel .fx-hd i{width:7px;height:7px;border-radius:50%;background:#f2948a;box-shadow:0 0 8px #f2948a}
-#fx-panel .fx-hd b{margin-left:auto;font-weight:400;opacity:.5}
-#fx-panel .fx-body{padding:0 12px 12px}
-#fx-panel h6{margin:10px 0 6px;font:600 9.5px/1 ui-sans-serif,system-ui;letter-spacing:.12em;opacity:.45;text-transform:uppercase}
-#fx-panel .row{display:flex;align-items:center;gap:8px;margin:5px 0}
-#fx-panel .row label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#fx-panel .row small{display:block;opacity:.45;font-size:9.5px}
-#fx-panel .sw{width:30px;height:17px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;cursor:pointer;flex:none;transition:background .15s}
-#fx-panel .sw::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:transform .18s}
+#fx-panel .fx-hd{display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;font-weight:800;font-size:15.5px;letter-spacing:.01em}
+#fx-panel .fx-hd i{width:10px;height:10px;border-radius:50%;background:#f2948a;box-shadow:0 0 8px #f2948a}
+#fx-panel .fx-hd b{margin-left:auto;font-weight:500;opacity:.6;font-size:18px}
+#fx-panel .fx-body{padding:0 16px 16px}
+#fx-panel h6{margin:16px 0 8px;font:800 11px/1 ui-sans-serif,system-ui;letter-spacing:.14em;opacity:.6;text-transform:uppercase}
+#fx-panel .row{display:flex;align-items:center;gap:10px;margin:7px 0}
+#fx-panel .row label{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fx-panel .row small{display:block;opacity:.55;font-size:11.5px;font-weight:500;margin-top:1px}
+#fx-panel .sw{width:40px;height:23px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;cursor:pointer;flex:none;transition:background .15s}
+#fx-panel .sw::after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .18s}
 #fx-panel .sw.on{background:#f2948a}
-#fx-panel .sw.on::after{transform:translateX(13px)}
-#fx-panel input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:4px;background:rgba(255,255,255,.14);outline:none;margin:4px 0 2px}
-#fx-panel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-#fx-panel input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:0}
-#fx-panel .seg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:2px;gap:2px}
-#fx-panel .seg button{flex:1;border:0;background:none;color:inherit;font:inherit;padding:4px 0;border-radius:999px;cursor:pointer;opacity:.6}
-#fx-panel .seg button.on{background:rgba(242,148,138,.9);color:#221a1a;opacity:1;font-weight:600}
-#fx-panel .btn{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;font:inherit;border-radius:999px;padding:4px 10px;cursor:pointer}
+#fx-panel .sw.on::after{transform:translateX(17px)}
+#fx-panel input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:rgba(255,255,255,.16);outline:none;margin:6px 0 4px}
+#fx-panel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#fx-panel input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:0}
+#fx-panel .seg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:3px;gap:3px}
+#fx-panel .seg button{flex:1;border:0;background:none;color:inherit;font:inherit;font-weight:700;padding:8px 0;border-radius:999px;cursor:pointer;opacity:.65}
+#fx-panel .seg button.on{background:rgba(242,148,138,.9);color:#221a1a;opacity:1;font-weight:800}
+#fx-panel .btn{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-weight:700;border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}
 #fx-panel .btn:hover{background:rgba(255,255,255,.12)}
-#fx-panel .dot{width:15px;height:15px;border-radius:50%;cursor:pointer;border:2px solid transparent;flex:none}
+#fx-panel .dot{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;flex:none}
 #fx-panel .dot.on{border-color:#fff}
-#fx-panel .hint{opacity:.45;font-size:9.5px;margin-top:4px}`;
+#fx-panel .hint{opacity:.55;font-size:11.5px;margin-top:4px}`;
     document.head.appendChild(css);
     const el = document.createElement('div'); el.id = 'fx-panel';
     if (innerWidth < 700) el.classList.add('min');
@@ -340,7 +340,7 @@ export async function mountFx({ canvas, bundle, dir, ctl }) {
       <div class="row"><label>rain</label></div><input type="range" id="fx-rain" min="0" max="1" step="0.01">
       <div class="row"><label>fog</label></div><input type="range" id="fx-fog" min="0" max="1" step="0.01">
       <h6>light orbs</h6>
-      <div class="row"><span id="fx-cols" style="display:flex;gap:6px"></span><span style="flex:1"></span><button class="btn" id="fx-orb">drop one</button></div>
+      <div class="row"><span id="fx-cols" style="display:flex;gap:8px"></span><span style="flex:1"></span><button class="btn" id="fx-orb">drop one</button></div>
       <div class="row"><button class="btn" id="fx-clear">clear</button><span class="hint">drag to move · scroll to push back</span></div>
       <h6>camera</h6>
       <div class="seg" id="fx-cam"><button data-v="1">cctv</button><button data-v="0">photo</button></div>

@@ -329,11 +329,11 @@ if (!eagerActors && !serverMode) {
 // Street actor layer (rover + clay critters) for scenes that ship bundle.actors_layer (04F, 05S, 06L)
 let actorsApi = null, fxApi = null;
 if (bundle.actors_layer) {
-  import('./actors_layer.js?v=20261210a')
+  import('./actors_layer.js?v=20261210b')
     .then((m) => m.mountActors({ canvas, bundle, dir: DIR, getLights: () => { try { return { wall: shown.s?.wall ?? 1, far: shown.s?.far ?? 1, extra: fxApi?.extraLights?.() }; } catch { return { wall: 1, far: 1 }; } } }))
     .then((a) => { actorsApi = a; window.sceneActors = a; })
     // street fx: rain, fog glow, light orbs, lamp personalities, cctv/photo switch
-    .then(() => import('./fx_layer.js?v=20261210a'))
+    .then(() => import('./fx_layer.js?v=20261210b'))
     .then((m) => m.mountFx({ canvas, bundle, dir: DIR, ctl: {
       get: (k) => view[k],
       set: (k, v) => { view[k] = v; forceNextRender = true; },
