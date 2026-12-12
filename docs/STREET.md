@@ -163,7 +163,8 @@ streetFx.state()
 | `web/render_webgpu.js`, `web/render_webgl2.js` | `setTints(w, f)` for live per-layer colour |
 | `tools/actors_prep.py` | depth pack, plane fits, walk grid, ambient, lamp calibration |
 | `tools/compose_logos.py` | logo compositing into plate and helpers |
-| `web/binpng.js`, `tools/bin_to_b64.py` | binary → base64 text fallback for static hosts |
+| `web/b64_fetch.js`, `tools/bin_to_b64.py` | binaries as base64 text for static hosts (the one encoding; depth and rover mesh use it) |
+| `deploy/pages.mjs`, `.github/workflows/pages.yml` | live demo build: copies web/ and the Pages scenes into `_site/`, cuts the channel bar to 04F, 05S, 06L, 02A |
 | `harness/lib/verify_live_linux.mjs` | headless verify on Linux, SwiftShader WebGPU |
 | `scenes/04f…`, `05s…`, `06l…` | plates, helpers, bundles |
 | `scenes/shared/rover/` | single shared rover mesh and atlases |

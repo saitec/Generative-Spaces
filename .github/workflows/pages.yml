@@ -1,0 +1,35 @@
+name: pages
+# Publishes the live demo from the source tree with deploy/pages.mjs (copies only, no installs, no bundler).
+# 02A's binaries are upstream assets that main does not carry (gitignored; local runs fetch them from R2), so this
+# job takes just that one folder from the frozen gh-pages branch. Files that main has always win.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 02A laundromat binaries from gh-pages
+        run: |
+          git fetch --depth=1 origin gh-pages
+          git archive FETCH_HEAD scenes/02a-night-laundry/bundle | tar -x --skip-old-files
+      - name: Build _site from the source tree
+        run: node deploy/pages.mjs _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

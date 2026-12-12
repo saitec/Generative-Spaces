@@ -2,7 +2,7 @@
 // critters, living on any scene that ships bundle.actors_layer (04F Maison Coral, 05S ShopOS, 06L Sloosh).
 //
 // One WebGL2 canvas stacked on the stream canvas. Everything draws in the plate's calibrated camera (normalised fx, fy,
-// cover fit) and every fragment is tested against the scene's metric depth (depth_mm.png), so actors pass behind
+// cover fit) and every fragment is tested against the scene's metric depth (depth_mm.b64.txt), so actors pass behind
 // planters, bins, poles and walls. Lights are the scene's own channels (wall = interior, far = sign): dim a dial and the
 // rover dims too. On the fitted sidewalk plane: soft contact shadows, headlamp pools, wet tyre tracks, landing ripples.
 // Above it: tiny emote pops. On the facade: live logo parts (Sloosh googly pupils, ShopOS asterisk).
@@ -363,22 +363,13 @@ export async function mountActors({ canvas, bundle, dir, getLights }) {
   const soft = (pr, what) => pr.catch((e) => { say(what + ' failed: ' + (e?.message || e)); return null; });
   const bmpUrl = async (u, data) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return createImageBitmap(await r.blob(), data ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } : {}); };
   const isMesh = (ab) => ab && ab.byteLength > 16 && String.fromCharCode(...new Uint8Array(ab, 0, 8)) === 'HMESH001';
-  const b64Url = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); const bin = atob((await r.text()).trim()); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
-  async function loadMesh() {
-    try { const u = await b64Url(RD + 'rover_mesh.b64.txt'); if (isMesh(u.buffer)) return u.buffer; } catch {}
-    try {                                   // PNG-packed copy (hosts that refuse raw binaries)
-      const bmp = await bmpUrl(RD + 'rover_mesh.png', true);
-      const c = new OffscreenCanvas(bmp.width, bmp.height); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0);
-      const px = x.getImageData(0, 0, bmp.width, bmp.height).data; const rgb = new Uint8Array((px.length / 4) * 3);
-      for (let i = 0, j = 0; i < px.length; i += 4, j += 3) { rgb[j] = px[i]; rgb[j + 1] = px[i + 1]; rgb[j + 2] = px[i + 2]; }
-      const n = (rgb[0] | (rgb[1] << 8) | (rgb[2] << 16) | (rgb[3] << 24)) >>> 0; const ab = rgb.slice(4, 4 + n).buffer;
-      if (isMesh(ab)) return ab;
-    } catch {}
-    const r = await fetch(RD + 'carrier_agv_guided.hmesh'); const ab = r.ok ? await r.arrayBuffer() : null;
-    if (!isMesh(ab)) throw new Error('rover mesh not found'); return ab;
+  const fetchB64 = async (u) => window.fetchB64(u);   // web/b64_fetch.js, loaded before stream.js
+  async function loadMesh() {           // the 02A carrier mesh as base64 text (tools/bin_to_b64.py)
+    const u = await fetchB64(RD + 'rover_mesh.b64.txt');
+    if (!isMesh(u.buffer)) throw new Error('rover mesh is not HMESH001'); return u.buffer;
   }
   const [depthRaw, hm, albBmp, nrmBmp, ormBmp, fxBmp] = await Promise.all([
-    cfg.depth_b64 ? b64Url(dir + cfg.depth_b64.file).catch(() => null) : null,
+    cfg.depth_b64 ? fetchB64(dir + cfg.depth_b64.file).catch(() => null) : null,
     soft(loadMesh(), 'rover mesh'),
     soft(bmpUrl(RD + 'rover_albedo.jpg'), 'rover albedo'),
     bmpUrl(RD + 'rover_normal.png', true).catch(() => null),
