@@ -1,10 +1,10 @@
-"""Bake bundle.actors_layer for a scene: metric depth (mm in R/G), sidewalk + road planes, a walkable mask, an automatic
+"""Bake bundle.actors_layer for a scene: metric depth (mm, base64), sidewalk + road planes, a walkable mask, an automatic
 patrol loop along the sidewalk, and light anchors from the light layers. Scene-specific extras come from
 scene.json["actors"] (stops, park, away, window spot, light colours, exposure, critter count, paint).
 
 usage: actors_prep.py <scene_dir>
 """
-import json, sys
+import base64, json, sys
 from pathlib import Path
 import numpy as np, cv2
 
@@ -12,12 +12,7 @@ sd = Path(sys.argv[1]); z = np.load(sd / "read/moge_raw.npz")
 cfg = json.loads((sd / "scene.json").read_text()).get("actors", {})
 P = z["points"].astype(np.float32) * np.array([1, -1, 1], np.float32); N = z["normal"].astype(np.float32) * np.array([1, -1, 1], np.float32)
 ok = z["mask"].astype(bool) & np.isfinite(P).all(-1); H, W = ok.shape; K = z["intrinsics"]
-zz = cv2.resize(np.where(ok, P[..., 2], 60.0), (1376, 768), interpolation=cv2.INTER_NEAREST)
-mm = np.clip(zz * 1000, 0, 65535).astype(np.uint32)
-img = np.zeros((768, 1376, 3), np.uint8); img[..., 2] = mm >> 8; img[..., 1] = mm & 255
-cv2.imwrite(str(sd / "bundle/depth_mm.png"), img)
-# byte-exact copy as base64 text (some hosts re-encode PNGs): 1032x576, 2 bytes per pixel (hi, lo) millimetres
-import base64
+# metric depth as base64 text (byte-exact on any host): 1032x576, 2 bytes per pixel (hi, lo) millimetres
 DW, DH = 1032, 576
 zs = np.clip(cv2.resize(np.where(ok, P[..., 2], 60.0), (DW, DH), interpolation=cv2.INTER_NEAREST) * 1000, 0, 65535).astype(np.uint16)
 (sd / "bundle/depth_mm.b64.txt").write_text(base64.b64encode(np.stack([zs >> 8, zs & 255], -1).astype(np.uint8).tobytes()).decode())
@@ -94,7 +89,7 @@ lights = _cal(cfg["lights"]) if cfg.get("lights") else [
     {"p": air["lamp_far_m"], "c": [max(x, 0.05) * 4 for x in air["k_far"]], "channel": "far"},
 ]
 out = {
-    "depth_mm": "depth_mm.png", "depth_b64": {"file": "depth_mm.b64.txt", "w": DW, "h": DH}, "fx": float(K[0, 0]), "fy": float(K[1, 1]),
+    "depth_b64": {"file": "depth_mm.b64.txt", "w": DW, "h": DH}, "fx": float(K[0, 0]), "fy": float(K[1, 1]),
     "sidewalk": {"n": sn.tolist(), "d": sdd}, "road": {"n": rn.tolist(), "d": rd},
     "walk_grid": [gw, gh, "".join("1" if v else "0" for v in g.ravel())],
     "lit_cal": True,
