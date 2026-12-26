@@ -281,3 +281,5 @@ Source code, WebGPU shaders, harness, and documentation are under the **MIT Lice
 
 
 </details>
+
+**Guides:** [How to change something](CONTRIBUTING.md) · [notes for agents](AGENTS.md) · [whose work we use](THIRD-PARTY.md)
