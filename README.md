@@ -2,6 +2,8 @@
 
 **one photo in. a relightable, drivable street out.**
 
+**Hosted version:** https://saitec.github.io/Generative-Spaces/
+
 built on [open scenes](https://github.com/egeozin/open-scenes) by ege ozin. same pipeline: one plate, MoGe-2 metric depth and intrinsics, lamps split into linear light layers, rendered live in WebGPU (WebGL2 fallback).
 
 on top: three new plates, a shared 26-part rover with depth-tested compositing, and a street fx pass for rain, orbs and lamp behaviour.
